@@ -58,7 +58,7 @@ const chipClass = (selected: boolean) =>
       : "border-line bg-surface text-foreground hover:border-primary"
   }`;
 
-const smallButton = "h-9 px-4 text-sm";
+const smallButton = "h-11! px-4! text-sm!";
 
 export function AppointmentsPanel({
   rows,
@@ -117,7 +117,7 @@ export function AppointmentsPanel({
               type="date"
               value={filters.from}
               onChange={(event) => apply({ from: event.target.value })}
-              className={`${input} h-10 w-44 font-normal`}
+              className={`${input} h-12! w-44 text-base! font-normal`}
             />
           </label>
           <label className="flex flex-col gap-1 text-sm font-semibold">
@@ -127,7 +127,7 @@ export function AppointmentsPanel({
               value={filters.to}
               min={filters.from || undefined}
               onChange={(event) => apply({ to: event.target.value })}
-              className={`${input} h-10 w-44 font-normal`}
+              className={`${input} h-12! w-44 text-base! font-normal`}
             />
           </label>
           {hasFilters && (

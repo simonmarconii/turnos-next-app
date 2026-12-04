@@ -53,15 +53,21 @@ function Result({
   title: string;
   children: React.ReactNode;
 }) {
-  const iconColor = { primary: "text-primary", muted: "text-muted", danger: "text-danger" }[tone];
+  const tones = {
+    primary: "bg-soft text-primary",
+    muted: "bg-line/50 text-muted",
+    danger: "bg-danger/10 text-danger",
+  }[tone];
   return (
-    <div className="flex flex-col items-center gap-6 text-center">
-      <Icon
-        className={`size-14 ${iconColor} ${Icon === LoaderCircle ? "animate-spin" : ""}`}
-        strokeWidth={1.5}
-        aria-hidden="true"
-      />
-      <h1 className="font-display text-3xl font-semibold">{title}</h1>
+    <div className="flex animate-fade-up flex-col items-center gap-6 text-center">
+      <span className={`grid size-24 place-items-center rounded-full ${tones}`}>
+        <Icon
+          className={`size-14 ${Icon === LoaderCircle ? "animate-spin" : ""}`}
+          strokeWidth={1.5}
+          aria-hidden="true"
+        />
+      </span>
+      <h1 className="font-display text-3xl font-semibold text-balance sm:text-4xl">{title}</h1>
       {children}
     </div>
   );
@@ -258,7 +264,12 @@ export default function PaymentReturnPage({ searchParams }: PageProps<"/reservar
   return (
     <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col justify-center px-6 py-12">
       <Suspense
-        fallback={<p className="text-center text-muted">Verificando tu pago…</p>}
+        fallback={
+          <div role="status" className="flex flex-col items-center gap-4 text-center">
+            <LoaderCircle className="size-12 animate-spin text-primary" aria-hidden="true" />
+            <p className="text-lg text-muted">Verificando tu pago…</p>
+          </div>
+        }
       >
         <PaymentResult searchParams={searchParams} />
       </Suspense>

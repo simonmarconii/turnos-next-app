@@ -165,7 +165,7 @@ function BlockItem({ block }: { block: BlockRow }) {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className={`${buttonDanger} h-9 px-4 text-sm`}
+        className={`${buttonDanger} h-11! px-4! text-sm!`}
       >
         <Trash2 className="size-4" aria-hidden="true" />
         Eliminar

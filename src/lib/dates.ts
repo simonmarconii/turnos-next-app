@@ -129,3 +129,14 @@ export function formatDay(key: DateKey): string {
 export function formatMonth(key: DateKey): string {
   return capitalize(monthFormatter.format(keyToUtcDate(key)));
 }
+
+const shortMonthFormatter = new Intl.DateTimeFormat("es-AR", { timeZone, month: "short" });
+
+// Para el bloque tipo calendario de "Mis turnos": { day: "12", month: "mar" }
+export function formatDateBadge(instant: Date | string): { day: string; month: string } {
+  const date = new Date(instant);
+  return {
+    day: String(Number(dateKeyInZone(date).slice(8))),
+    month: shortMonthFormatter.format(date).replace(".", ""),
+  };
+}

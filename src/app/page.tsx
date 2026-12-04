@@ -1,14 +1,20 @@
 import Link from "next/link";
 import {
+  ArrowRight,
+  CalendarCheck,
+  CalendarPlus,
   Footprints,
   HandHeart,
-  MessageCircle,
   Scissors,
   ShieldCheck,
+  Wallet,
   type LucideIcon,
 } from "lucide-react";
 import { instagramUrl, siteConfig, whatsappUrl } from "@/config/site";
 import { PhotoCarousel, type CarouselPhoto } from "@/components/photo-carousel";
+import { Reveal } from "@/components/reveal";
+import { InstagramIcon, WhatsAppIcon } from "@/components/icons";
+import { buttonPrimary } from "@/components/ui";
 
 // Contenido informativo fijo: los servicios con precio se cargan desde el panel de administración.
 const treatments: { name: string; description: string; icon: LucideIcon }[] = [
@@ -34,6 +40,12 @@ const treatments: { name: string; description: string; icon: LucideIcon }[] = [
   },
 ];
 
+// Datos concretos del sistema de reservas (nada de promesas que no se puedan cumplir)
+const highlights: { text: string; icon: LucideIcon }[] = [
+  { text: "Reservá online en pocos minutos", icon: CalendarCheck },
+  { text: "Pagás en el local o con Mercado Pago", icon: Wallet },
+];
+
 // Fotos de Unsplash (licencia libre, no requiere atribución): Rune Enstad (las dos primeras) y
 // Mayur Roxan. Están en public/carrusel.
 const heroPhotos: CarouselPhoto[] = [
@@ -44,122 +56,152 @@ const heroPhotos: CarouselPhoto[] = [
   },
 ];
 
-// lucide-react no incluye logos de marcas
-function InstagramIcon({ className }: { className?: string }) {
+function SectionTitle({ eyebrow, children }: { eyebrow: string; children: React.ReactNode }) {
   return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.5"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className={className}
-      aria-hidden="true"
-    >
-      <rect x="2" y="2" width="20" height="20" rx="5" />
-      <circle cx="12" cy="12" r="4" />
-      <circle cx="17.5" cy="6.5" r="0.5" fill="currentColor" />
-    </svg>
+    <Reveal className="flex flex-col items-center gap-3 text-center">
+      <span className="text-sm font-bold tracking-[0.18em] text-accent uppercase">{eyebrow}</span>
+      <h2 className="font-display text-4xl font-semibold text-balance text-foreground sm:text-5xl">
+        {children}
+      </h2>
+    </Reveal>
   );
 }
 
-function SectionTitle({ children }: { children: React.ReactNode }) {
-  return (
-    <div className="flex flex-col items-center gap-3">
-      <h2 className="font-display text-4xl font-semibold text-foreground">{children}</h2>
-      <span className="h-px w-16 bg-accent" />
-    </div>
-  );
-}
-
-// Cada sección ocupa al menos una pantalla completa (`svh` descuenta la barra del navegador en
-// celulares) y crece si el contenido no entra. La primera descuenta el header de 4rem.
-const sectionClass = "flex items-center px-6 py-16 sm:py-20";
+// Retraso escalonado de la entrada del hero (al cargar la página, no al scrollear)
+const heroDelay = (step: number) => ({ animationDelay: `${step * 70}ms` });
 
 export default function Home() {
   return (
     <main className="flex flex-1 flex-col">
-      <section className={`${sectionClass} min-h-[calc(100svh-4rem)]`}>
-        {/* En pantallas grandes, texto a la izquierda y fotos a la derecha; en mobile, apilados */}
-        <div className="mx-auto grid w-full max-w-5xl items-center gap-10 md:grid-cols-2 md:gap-12">
+      {/* --- Hero --- */}
+      <section className="relative overflow-hidden px-6 pt-8 pb-20 sm:pt-12 md:flex md:min-h-[calc(100svh-4.5rem)] md:items-center md:py-16">
+        {/* Halo decorativo de fondo */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -top-40 -right-40 size-[36rem] rounded-full bg-soft/70 blur-3xl"
+        />
+        <div className="relative mx-auto grid w-full max-w-5xl items-center gap-10 md:grid-cols-[1.1fr_1fr] md:gap-14">
           <div className="flex flex-col items-center gap-6 text-center md:items-start md:text-left">
-            <span className="h-px w-16 bg-accent" />
-            <h1 className="font-display text-4xl leading-tight font-semibold text-foreground sm:text-5xl lg:text-6xl">
+            <h1
+              className="animate-fade-up font-display text-[2.6rem] leading-[1.1] font-semibold text-balance text-foreground sm:text-6xl"
+              style={heroDelay(1)}
+            >
               Tus pies, en manos profesionales
             </h1>
-            <p className="max-w-lg text-lg text-muted">
-              Atención podológica con higiene, cuidado y calidez. Reservá tu turno online
-              en minutos.
-            </p>
-            <Link
-              href="/reservar"
-              className="mt-2 inline-flex h-14 items-center rounded-full bg-primary px-10 text-lg font-semibold text-white shadow-sm transition-colors hover:bg-primary-hover"
+            <p
+              className="max-w-lg animate-fade-up text-xl text-pretty text-muted"
+              style={heroDelay(2)}
             >
-              Reservá tu turno
-            </Link>
+              Atención podológica con higiene, cuidado y calidez. Reservá tu turno online en
+              minutos.
+            </p>
+            <div
+              className="flex w-full animate-fade-up flex-col gap-3 sm:w-auto sm:flex-row"
+              style={heroDelay(3)}
+            >
+              <Link href="/reservar" className={`${buttonPrimary} h-16! px-10! text-lg!`}>
+                <CalendarPlus className="size-6" aria-hidden="true" />
+                Reservá tu turno
+              </Link>
+            </div>
           </div>
-          <PhotoCarousel photos={heroPhotos} />
+          <div className="animate-fade-up" style={heroDelay(2)}>
+            <PhotoCarousel photos={heroPhotos} />
+          </div>
         </div>
       </section>
 
-      <section className={`${sectionClass} min-h-svh bg-soft`}>
-        <div className="mx-auto flex w-full max-w-5xl flex-col gap-12">
-          <SectionTitle>¿Qué hacemos?</SectionTitle>
-          <ul className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
-            {treatments.map(({ name, description, icon: Icon }) => (
-              <li
+      {/* --- Tratamientos --- */}
+      <section className="bg-soft px-6 py-20 sm:py-28">
+        <div className="mx-auto flex w-full max-w-5xl flex-col gap-12 sm:gap-16">
+          <SectionTitle eyebrow="Tratamientos">¿Qué hacemos?</SectionTitle>
+          <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+            {treatments.map(({ name, description, icon: Icon }, index) => (
+              <Reveal
+                as="li"
                 key={name}
-                className="flex flex-col items-center gap-4 rounded-2xl border border-line bg-surface p-6 text-center shadow-sm"
+                delay={index * 70}
+                className="flex flex-col items-center gap-4 rounded-3xl border border-line/80 bg-surface p-7 text-center shadow-soft"
               >
-                <Icon className="size-8 text-accent" strokeWidth={1.5} aria-hidden="true" />
-                <h3 className="text-lg font-bold text-foreground">{name}</h3>
+                <span className="grid size-16 place-items-center rounded-full bg-soft">
+                  <Icon className="size-8 text-primary" strokeWidth={1.5} aria-hidden="true" />
+                </span>
+                <h3 className="font-display text-xl font-bold text-foreground">{name}</h3>
                 <p className="text-muted">{description}</p>
-              </li>
+              </Reveal>
             ))}
           </ul>
+          <Reveal className="flex justify-center">
+            <Link href="/reservar" className={buttonPrimary}>
+              Ver servicios y reservar
+              <ArrowRight className="size-5" aria-hidden="true" />
+            </Link>
+          </Reveal>
         </div>
       </section>
 
-      <section className={`${sectionClass} min-h-svh`}>
-        <div className="mx-auto flex w-full max-w-3xl flex-col gap-12">
-          <SectionTitle>Contactanos</SectionTitle>
-          <div className="grid gap-6 sm:grid-cols-2">
-            <a
-              href={instagramUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="flex items-center gap-4 rounded-2xl border border-line bg-surface p-6 shadow-sm transition-colors hover:border-primary"
-            >
-              <InstagramIcon className="size-8 shrink-0 text-primary" />
-              <span className="flex flex-col">
-                <span className="text-sm text-muted">Instagram</span>
-                <span className="font-semibold text-foreground">
-                  @{siteConfig.instagramUser}
-                </span>
-              </span>
-            </a>
-            <a
+      {/* --- Contacto --- */}
+      <section className="px-6 py-20 sm:py-28">
+        <div className="mx-auto flex w-full max-w-3xl flex-col gap-12 sm:gap-16">
+          <SectionTitle eyebrow="Contacto">¿Tenés alguna duda?</SectionTitle>
+          <div className="grid gap-5 sm:grid-cols-2">
+            <ContactCard
               href={whatsappUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="flex items-center gap-4 rounded-2xl border border-line bg-surface p-6 shadow-sm transition-colors hover:border-primary"
-            >
-              <MessageCircle
-                className="size-8 shrink-0 text-primary"
-                strokeWidth={1.5}
-                aria-hidden="true"
-              />
-              <span className="flex flex-col">
-                <span className="text-sm text-muted">WhatsApp</span>
-                <span className="font-semibold text-foreground">
-                  Dudas y consultas
-                </span>
-              </span>
-            </a>
+              icon={<WhatsAppIcon className="size-8 text-whatsapp" />}
+              label="WhatsApp"
+              value={siteConfig.whatsappDisplay}
+              hint=""
+              delay={0}
+            />
+            <ContactCard
+              href={instagramUrl}
+              icon={<InstagramIcon className="size-8 text-primary" />}
+              label="Instagram"
+              value={`@${siteConfig.instagramUser}`}
+              hint=""
+              delay={70}
+            />
           </div>
         </div>
       </section>
     </main>
+  );
+}
+
+function ContactCard({
+  href,
+  icon,
+  label,
+  value,
+  hint,
+  delay,
+}: {
+  href: string;
+  icon: React.ReactNode;
+  label: string;
+  value: string;
+  hint: string;
+  delay: number;
+}) {
+  return (
+    <Reveal delay={delay}>
+      <a
+        href={href}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="group motion-press flex h-full items-center gap-5 rounded-3xl border-2 border-line/80 bg-surface p-6 shadow-soft transition-[border-color,box-shadow,scale] duration-150 ease-out-strong hover:border-primary hover:shadow-lifted active:scale-[0.98]"
+      >
+        <span className="grid size-16 shrink-0 place-items-center rounded-full bg-soft">{icon}</span>
+        <span className="flex min-w-0 flex-1 flex-col">
+          <span className="text-sm font-bold text-muted">{label}</span>
+          <span className="truncate text-lg font-bold text-foreground">{value}</span>
+          <span className="text-muted">{hint}</span>
+        </span>
+        <ArrowRight
+          className="size-6 shrink-0 text-primary transition-transform duration-200 ease-out-strong group-hover:translate-x-1"
+          aria-hidden="true"
+        />
+      </a>
+    </Reveal>
   );
 }

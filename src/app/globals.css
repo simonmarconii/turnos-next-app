@@ -13,6 +13,32 @@
   --color-muted: #6b625b; /* Topo: textos secundarios */
   --color-line: #e0d3c2; /* Arena: bordes y divisores */
   --color-danger: #b5543c; /* Terracota: cancelar, errores */
+  --color-whatsapp: #1f9e57; /* Verde WhatsApp un poco más oscuro, para que el texto blanco se lea */
+
+  /* Curvas con más carácter que las de CSS por defecto */
+  --ease-out-strong: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out-strong: cubic-bezier(0.77, 0, 0.175, 1);
+
+  /* Sombras suaves en capas: nada de sombras fuertes (sección 7.1) */
+  --shadow-soft: 0 1px 2px rgb(47 42 38 / 0.04), 0 4px 16px -4px rgb(47 42 38 / 0.08);
+  --shadow-lifted: 0 2px 4px rgb(47 42 38 / 0.05), 0 12px 32px -8px rgb(47 42 38 / 0.16);
+
+  --animate-fade-up: fade-up 700ms var(--ease-out-strong) both;
+  --animate-pop-in: pop-in 500ms var(--ease-out-strong) both;
+
+  @keyframes fade-up {
+    from {
+      opacity: 0;
+      transform: translateY(16px);
+    }
+  }
+
+  @keyframes pop-in {
+    from {
+      opacity: 0;
+      transform: scale(0.8);
+    }
+  }
 }
 
 /* Las fuentes de next/font se definen como variables en <html>, por eso van en `inline` */
@@ -21,13 +47,193 @@
   --font-display: var(--font-quicksand);
 }
 
+/* Base de 17px: el público principal son personas mayores. Todo el sitio (textos, espacios y
+   botones) escala proporcionalmente porque Tailwind trabaja en rem. */
+html {
+  font-size: 106.25%;
+  scroll-padding-top: 5.5rem; /* el header es sticky: que las anclas no queden tapadas */
+}
+
 body {
   background: var(--color-background);
   color: var(--color-foreground);
   line-height: 1.6;
+  -webkit-tap-highlight-color: transparent;
 }
 
 :focus-visible {
-  outline: 2px solid var(--color-primary);
-  outline-offset: 2px;
+  outline: 3px solid var(--color-primary);
+  outline-offset: 3px;
+}
+
+::selection {
+  background: var(--color-soft);
+  color: var(--color-foreground);
+}
+
+/* --- Aparición al scrollear (<Reveal>) ---
+   Solo se oculta si hay JavaScript: sin JS el contenido se ve igual, sin animación. */
+@media (scripting: enabled) {
+  [data-reveal] {
+    opacity: 0;
+    transform: translateY(20px);
+    transition:
+      opacity 700ms var(--ease-out-strong),
+      transform 700ms var(--ease-out-strong);
+    transition-delay: var(--reveal-delay, 0ms);
+  }
+
+  [data-reveal][data-visible="true"] {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Cambio de paso en el wizard: corto, para que se note que cambió la pantalla sin demorar */
+.step-enter {
+  animation: fade-up 280ms var(--ease-out-strong) both;
+}
+
+/* Barra inferior fija (ej. "Continuar" en el wizard) */
+.bottom-bar {
+  transition:
+    translate 250ms var(--ease-out-strong),
+    opacity 250ms var(--ease-out-strong);
+
+  @starting-style {
+    translate: 0 100%;
+    opacity: 0;
+  }
+}
+
+/* --- Modal sobre <dialog> ---
+   Entra con fundido y una escala mínima; sale más rápido de lo que entra. */
+.modal {
+  opacity: 1;
+  transform: none;
+  transition:
+    opacity 200ms var(--ease-out-strong),
+    transform 200ms var(--ease-out-strong),
+    overlay 200ms allow-discrete,
+    display 200ms allow-discrete;
+
+  @starting-style {
+    opacity: 0;
+    transform: translateY(12px) scale(0.97);
+  }
+}
+
+.modal:not([open]) {
+  opacity: 0;
+  transform: translateY(8px) scale(0.98);
+  transition-duration: 140ms;
+}
+
+.modal::backdrop {
+  background: rgb(47 42 38 / 0.4);
+  backdrop-filter: blur(3px);
+  opacity: 1;
+  transition:
+    opacity 200ms ease,
+    overlay 200ms allow-discrete,
+    display 200ms allow-discrete;
+
+  @starting-style {
+    opacity: 0;
+  }
+}
+
+.modal:not([open])::backdrop {
+  opacity: 0;
+}
+
+/* --- Menú lateral del celular (<MobileMenu>) sobre <dialog> ---
+   Entra desde la derecha con curva tipo iOS; sale más rápido de lo que entra. */
+.drawer {
+  translate: 0 0;
+  transition:
+    translate 300ms cubic-bezier(0.32, 0.72, 0, 1),
+    opacity 300ms ease,
+    overlay 300ms allow-discrete,
+    display 300ms allow-discrete;
+
+  @starting-style {
+    translate: 100% 0;
+  }
+}
+
+.drawer:not([open]) {
+  translate: 100% 0;
+  transition-duration: 200ms;
+  transition-timing-function: var(--ease-out-strong);
+}
+
+.drawer::backdrop {
+  background: rgb(47 42 38 / 0.4);
+  backdrop-filter: blur(3px);
+  opacity: 1;
+  transition:
+    opacity 250ms ease,
+    overlay 250ms allow-discrete,
+    display 250ms allow-discrete;
+
+  @starting-style {
+    opacity: 0;
+  }
+}
+
+.drawer:not([open])::backdrop {
+  opacity: 0;
+}
+
+/* Con un modal o el menú abierto, la página de atrás no scrollea */
+html:has(dialog[open]) {
+  overflow: hidden;
+}
+
+/* Movimiento reducido: se mantienen los fundidos (ayudan a entender el cambio) y se quitan
+   los desplazamientos y escalas */
+@media (prefers-reduced-motion: reduce) {
+  [data-reveal] {
+    transform: none !important;
+  }
+
+  .modal,
+  .modal:not([open]) {
+    transform: none !important;
+  }
+
+  .bottom-bar {
+    translate: none !important;
+  }
+
+  /* El menú lateral solo aparece/desaparece con fundido */
+  .drawer {
+    opacity: 1;
+    translate: none !important;
+
+    @starting-style {
+      opacity: 0;
+    }
+  }
+
+  .drawer:not([open]) {
+    opacity: 0;
+  }
+
+  .animate-fade-up,
+  .animate-pop-in,
+  .step-enter {
+    animation-name: fade-only !important;
+  }
+
+  .motion-press:active {
+    scale: none !important;
+  }
+}
+
+@keyframes fade-only {
+  from {
+    opacity: 0;
+  }
 }

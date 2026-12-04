@@ -2,17 +2,30 @@
 
 import { useEffect, useState, useTransition, type FormEvent } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
+  ArrowRight,
   Check,
   CircleCheck,
   Clock,
+  CreditCard,
+  Store,
   UserCheck,
   UserPlus,
   type LucideIcon,
 } from "lucide-react";
 import { SlotPicker } from "@/components/slot-picker";
-import { buttonPrimary, buttonSecondary, card, input } from "@/components/ui";
+import { BookingSummary } from "@/components/booking-summary";
+import { Skeleton } from "@/components/skeleton";
+import {
+  buttonGhost,
+  buttonPrimary,
+  buttonSecondary,
+  card,
+  cardInteractive,
+  input,
+} from "@/components/ui";
 import { formatLongDate, formatTime } from "@/lib/dates";
 import type { Availability } from "@/lib/availability";
 import {
@@ -22,7 +35,6 @@ import {
   type BookingIdentity,
   type BookingResult,
 } from "./actions";
-import { useRouter } from "next/navigation";
 
 export type ServiceOption = {
   id: string;
@@ -38,10 +50,26 @@ const STEP_LABELS: Record<Exclude<Step, "done">, string> = {
   service: "Servicio",
   datetime: "Fecha y hora",
   identity: "Tus datos",
-  summary: "Confirmación",
+  summary: "Confirmar",
 };
 
 type BookingError = Extract<BookingResult, { ok: false }>;
+type PaymentChoice = "in-store" | "mercado-pago";
+
+const CONNECTION_ERROR: BookingError = {
+  ok: false,
+  code: "INVALID",
+  message: "No pudimos confirmar la reserva. Revisá tu conexión e intentá de nuevo.",
+};
+
+function summaryRows(service: ServiceOption, slot: string): [string, string][] {
+  return [
+    ["Servicio", service.name],
+    ["Precio", service.priceLabel],
+    ["Día", formatLongDate(slot)],
+    ["Hora", `${formatTime(slot)} hs`],
+  ];
+}
 
 export function BookingWizard({
   services,
@@ -63,6 +91,7 @@ export function BookingWizard({
   const [identity, setIdentity] = useState<BookingIdentity | null>(null);
   const [bookingError, setBookingError] = useState<BookingError | null>(null);
   const [bookedEmail, setBookedEmail] = useState<string | null>(null);
+  const [pendingChoice, setPendingChoice] = useState<PaymentChoice | null>(null);
   const [isLoadingSlots, startLoadingSlots] = useTransition();
   const [isBooking, startBooking] = useTransition();
 
@@ -99,9 +128,8 @@ export function BookingWizard({
     goTo("datetime");
   }
 
-  function chooseSlot(start: string) {
-    setSlot(start);
-    goTo(sessionEmail ? "summary" : "identity");
+  function continueFromSlot() {
+    if (slot) goTo(sessionEmail ? "summary" : "identity");
   }
 
   function chooseIdentity(value: BookingIdentity) {
@@ -109,56 +137,37 @@ export function BookingWizard({
     goTo("summary");
   }
 
-  function confirmInStore() {
-    if (!service || !slot) return;
+  // Las dos formas de pago comparten la misma transición: mientras una procesa, ninguna
+  // se puede volver a tocar (evita reservas o checkouts duplicados)
+  function confirm(choice: PaymentChoice) {
+    if (!service || !slot || isBooking) return;
     setBookingError(null);
+    setPendingChoice(choice);
+    const payload = { serviceId: service.id, start: slot, identity: identity ?? undefined };
     startBooking(async () => {
       try {
-        const result = await createInStoreBookingAction({
-          serviceId: service.id,
-          start: slot,
-          identity: identity ?? undefined,
-        });
-        if (result.ok) {
-          setBookedEmail(result.email);
-          setStep("done");
+        if (choice === "in-store") {
+          const result = await createInStoreBookingAction(payload);
+          if (result.ok) {
+            setBookedEmail(result.email);
+            setStep("done");
+          } else {
+            setBookingError(result);
+          }
         } else {
+          const result = await createCheckout(payload);
+          if (result.ok) {
+            setBookedEmail(result.email);
+            router.push(result.initPoint);
+            return; // queda en "Redirigiendo…" hasta que cambia la página
+          }
           setBookingError(result);
         }
       } catch {
-        setBookingError({
-          ok: false,
-          code: "INVALID",
-          message: "No pudimos confirmar la reserva. Revisá tu conexión e intentá de nuevo.",
-        });
+        setBookingError(CONNECTION_ERROR);
       }
+      setPendingChoice(null);
     });
-  }
-
-  function confirmMercadoPago() {
-    if (!service || !slot) return;
-    setBookingError(null);
-    startBooking(async () => {
-      try {
-        const result = await createCheckout({
-          serviceId: service.id,
-          start: slot,
-          identity: identity ?? undefined,
-        });
-        if (result.ok) {
-          setBookedEmail(result.email);
-          router.push(result.initPoint);
-        } else {
-          setBookingError(result);
-        }
-      } catch (error) {
-        setBookingError({
-          ok: false,
-          code: "INVALID",
-          message: "No pudimos confirmar la reserva. Revisá tu conexión e intentá de nuevo.",
-        });
-      }
-    })
   }
 
   function pickAnotherSlot() {
@@ -169,18 +178,24 @@ export function BookingWizard({
 
   if (step === "done" && service && slot) {
     return (
-      <div className="flex flex-col items-center gap-6 text-center">
-        <CircleCheck className="size-14 text-primary" strokeWidth={1.5} aria-hidden="true" />
-        <h2 className="font-display text-3xl font-semibold">¡Tu turno está reservado!</h2>
-        <BookingSummary service={service} slot={slot} className="w-full text-left" />
-        <p className="text-muted">Pagás en el local el día del turno.</p>
+      <div className="step-enter flex flex-col items-center gap-6 text-center">
+        <span className="grid size-24 animate-pop-in place-items-center rounded-full bg-soft">
+          <CircleCheck className="size-14 text-primary" strokeWidth={1.5} aria-hidden="true" />
+        </span>
+        <div className="flex flex-col gap-2">
+          <h2 className="font-display text-3xl font-semibold sm:text-4xl">
+            ¡Tu turno está reservado!
+          </h2>
+          <p className="text-lg text-muted">Pagás en el local el día del turno.</p>
+        </div>
+        <BookingSummary rows={summaryRows(service, slot)} className="w-full" />
         {!sessionEmail && (
-          <p className="text-sm text-muted">
+          <p className="rounded-2xl bg-soft p-5 text-left">
             Para ver y gestionar tus turnos,{" "}
-            <Link href="/sign-in" className="font-semibold text-primary underline">
+            <Link href="/sign-in" className="font-bold text-primary underline underline-offset-4">
               iniciá sesión
             </Link>{" "}
-            con {bookedEmail}: te vamos a mandar un código a ese email.
+            con <strong>{bookedEmail}</strong>: te vamos a mandar un código a ese email.
           </p>
         )}
         <div className="flex w-full flex-col gap-3 sm:flex-row sm:justify-center">
@@ -198,160 +213,203 @@ export function BookingWizard({
   }
 
   const currentIndex = steps.indexOf(step as Exclude<Step, "done">);
+  const showContinueBar = step === "datetime" && slot !== null;
 
   return (
-    <div className="flex flex-col gap-8">
+    <div className={`flex flex-col gap-6 ${showContinueBar ? "pb-28" : ""}`}>
       <StepIndicator steps={steps} currentIndex={currentIndex} />
 
-      {currentIndex > 0 && (
-        <button
-          type="button"
-          onClick={() => goTo(steps[currentIndex - 1])}
-          className="inline-flex items-center gap-2 self-start text-sm font-semibold text-primary hover:text-primary-hover"
-        >
-          <ArrowLeft className="size-4" aria-hidden="true" />
-          Volver
-        </button>
-      )}
+      <div className="min-h-12">
+        {currentIndex > 0 && (
+          <button
+            type="button"
+            onClick={() => goTo(steps[currentIndex - 1])}
+            disabled={isBooking}
+            className={`${buttonGhost} -ml-4`}
+          >
+            <ArrowLeft className="size-5" aria-hidden="true" />
+            Volver
+          </button>
+        )}
+      </div>
 
-      {step === "service" && (
-        <section className="flex flex-col gap-4">
-          <StepTitle>¿Qué servicio querés?</StepTitle>
-          {services.length === 0 ? (
-            <p className={`${card} text-center text-muted`}>
-              Por el momento no hay servicios disponibles para reservar online.
-            </p>
-          ) : (
-            <ul className="flex flex-col gap-3">
-              {services.map((option) => {
-                const selected = option.id === service?.id;
-                return (
-                  <li key={option.id}>
-                    <button
-                      type="button"
-                      onClick={() => chooseService(option)}
-                      aria-pressed={selected}
-                      className={`flex w-full flex-col gap-2 rounded-2xl border p-5 text-left shadow-sm transition-colors sm:flex-row sm:items-center sm:justify-between ${
-                        selected
-                          ? "border-primary bg-soft"
-                          : "border-line bg-surface hover:border-primary"
-                      }`}
-                    >
-                      <span className="flex flex-col gap-1">
-                        <span className="text-lg font-bold">{option.name}</span>
-                        {option.description && (
-                          <span className="text-sm text-muted">{option.description}</span>
-                        )}
-                      </span>
-                      <span className="flex shrink-0 items-center gap-4 sm:flex-col sm:items-end sm:gap-1">
-                        <span className="text-lg font-bold text-primary">{option.priceLabel}</span>
-                        <span className="inline-flex items-center gap-1 text-sm text-muted">
-                          <Clock className="size-4" aria-hidden="true" />
-                          {option.duration} min
+      {/* `key` reinicia la animación de entrada en cada cambio de paso */}
+      <div key={step} className="step-enter">
+        {step === "service" && (
+          <section className="flex flex-col gap-5">
+            <StepTitle>¿Qué servicio querés?</StepTitle>
+            {services.length === 0 ? (
+              <p className={`${card} text-center text-muted`}>
+                Por el momento no hay servicios disponibles para reservar online.
+              </p>
+            ) : (
+              <ul className="flex flex-col gap-3">
+                {services.map((option) => {
+                  const selected = option.id === service?.id;
+                  return (
+                    <li key={option.id}>
+                      <button
+                        type="button"
+                        onClick={() => chooseService(option)}
+                        aria-pressed={selected}
+                        className={`${cardInteractive} flex w-full items-center gap-4 ${
+                          selected ? "border-primary bg-soft" : "border-line/80 hover:border-primary"
+                        }`}
+                      >
+                        <span className="flex min-w-0 flex-1 flex-col gap-1">
+                          <span className="text-xl font-bold">{option.name}</span>
+                          {option.description && (
+                            <span className="text-muted">{option.description}</span>
+                          )}
+                          <span className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1">
+                            <span className="text-xl font-bold text-primary">
+                              {option.priceLabel}
+                            </span>
+                            <span className="inline-flex items-center gap-1.5 text-muted">
+                              <Clock className="size-5" aria-hidden="true" />
+                              {option.duration} min
+                            </span>
+                          </span>
                         </span>
-                      </span>
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </section>
-      )}
+                        <span
+                          className={`grid size-10 shrink-0 place-items-center rounded-full transition-colors duration-150 ${
+                            selected ? "bg-primary text-white" : "bg-soft text-primary"
+                          }`}
+                          aria-hidden="true"
+                        >
+                          {selected ? <Check className="size-5" /> : <ArrowRight className="size-5" />}
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </section>
+        )}
 
-      {step === "datetime" && service && (
-        <section className="flex flex-col gap-4">
-          <StepTitle>Elegí día y horario</StepTitle>
-          <p className="-mt-2 text-muted">
-            {service.name} · {service.duration} min
-          </p>
-          {isLoadingSlots || (!availability && !availabilityError) ? (
-            <p className={`${card} text-center text-muted`}>Buscando horarios disponibles…</p>
-          ) : availabilityError || !availability ? (
-            <div className={`${card} flex flex-col items-center gap-4 text-center`}>
-              <p className="text-danger">No pudimos cargar los horarios.</p>
-              <button
-                type="button"
-                onClick={() => loadAvailability(service.id)}
-                className={buttonSecondary}
-              >
-                Reintentar
-              </button>
-            </div>
-          ) : (
-            <SlotPicker
-              key={service.id}
-              availability={availability}
-              value={slot}
-              onChange={chooseSlot}
-            />
-          )}
-        </section>
-      )}
-
-      {step === "identity" && (
-        <section className="flex flex-col gap-4">
-          <StepTitle>Tus datos</StepTitle>
-          <IdentityForms value={identity} onSubmit={chooseIdentity} />
-        </section>
-      )}
-
-      {step === "summary" && service && slot && (
-        <section className="flex flex-col gap-6">
-          <StepTitle>Revisá tu turno</StepTitle>
-          <BookingSummary service={service} slot={slot} />
-          <p className="-mt-2 text-sm text-muted">
-            Reservando como{" "}
-            <span className="font-semibold text-foreground">
-              {sessionEmail ?? identity?.email}
-            </span>
-          </p>
-
-          {bookingError && (
-            <div
-              role="alert"
-              className="flex flex-col gap-3 rounded-2xl border border-danger/40 bg-danger/5 p-5"
-            >
-              <p className="text-danger">{bookingError.message}</p>
-              {bookingError.code === "SLOT_TAKEN" && (
-                <button type="button" onClick={pickAnotherSlot} className={buttonSecondary}>
-                  Elegir otro horario
-                </button>
-              )}
-              {bookingError.code === "EMAIL_NOT_FOUND" && (
-                <button type="button" onClick={() => goTo("identity")} className={buttonSecondary}>
-                  Volver a mis datos
-                </button>
-              )}
-            </div>
-          )}
-
-          <div className="grid gap-3 sm:grid-cols-2">
-            <button
-              type="button"
-              onClick={confirmInStore}
-              disabled={isBooking}
-              className={buttonPrimary}
-            >
-              {isBooking ? "Reservando…" : "Pagar en el local"}
-            </button>
+        {step === "datetime" && service && (
+          <section className="flex flex-col gap-5">
             <div className="flex flex-col gap-1">
-              <button 
-                type="button" 
-                onClick={confirmMercadoPago}
-                className={buttonSecondary}>
-                Pagar con Mercado Pago
-              </button>
+              <StepTitle>Elegí día y horario</StepTitle>
+              <p className="text-lg text-muted">
+                {service.name} · {service.duration} min
+              </p>
             </div>
+            {isLoadingSlots || (!availability && !availabilityError) ? (
+              <div role="status" className="flex flex-col gap-4">
+                <span className="sr-only">Buscando horarios disponibles…</span>
+                <Skeleton className="h-96 rounded-3xl" />
+                <Skeleton className="h-14" />
+              </div>
+            ) : availabilityError || !availability ? (
+              <div className={`${card} flex flex-col items-center gap-4 text-center`}>
+                <p className="text-lg text-danger">No pudimos cargar los horarios.</p>
+                <button
+                  type="button"
+                  onClick={() => loadAvailability(service.id)}
+                  className={buttonSecondary}
+                >
+                  Reintentar
+                </button>
+              </div>
+            ) : (
+              <SlotPicker
+                key={service.id}
+                availability={availability}
+                value={slot}
+                onChange={setSlot}
+              />
+            )}
+          </section>
+        )}
+
+        {step === "identity" && (
+          <section className="flex flex-col gap-5">
+            <StepTitle>Tus datos</StepTitle>
+            <IdentityForms value={identity} onSubmit={chooseIdentity} />
+          </section>
+        )}
+
+        {step === "summary" && service && slot && (
+          <section className="flex flex-col gap-6">
+            <StepTitle>Revisá tu turno</StepTitle>
+            <div className="flex flex-col gap-3">
+              <BookingSummary rows={summaryRows(service, slot)} />
+              <p className="text-muted">
+                Reservando como{" "}
+                <span className="font-bold break-all text-foreground">
+                  {sessionEmail ?? identity?.email}
+                </span>
+              </p>
+            </div>
+
+            {bookingError && (
+              <div
+                role="alert"
+                className="flex flex-col gap-3 rounded-3xl border-2 border-danger/30 bg-danger/5 p-5"
+              >
+                <p className="text-lg text-danger">{bookingError.message}</p>
+                {bookingError.code === "SLOT_TAKEN" && (
+                  <button type="button" onClick={pickAnotherSlot} className={buttonSecondary}>
+                    Elegir otro horario
+                  </button>
+                )}
+                {bookingError.code === "EMAIL_NOT_FOUND" && (
+                  <button type="button" onClick={() => goTo("identity")} className={buttonSecondary}>
+                    Volver a mis datos
+                  </button>
+                )}
+              </div>
+            )}
+
+            <div className="flex flex-col gap-3">
+              <h3 className="text-lg font-bold">¿Cómo querés pagar?</h3>
+              <PaymentOption
+                icon={Store}
+                title="Pagar en el local"
+                hint="Pagás el día del turno. Queda reservado ya mismo."
+                pendingLabel="Reservando…"
+                pending={pendingChoice === "in-store"}
+                disabled={isBooking}
+                onClick={() => confirm("in-store")}
+              />
+              <PaymentOption
+                icon={CreditCard}
+                title="Pagar ahora con Mercado Pago"
+                hint="Con tarjeta o dinero en cuenta. Te llevamos a Mercado Pago."
+                pendingLabel="Redirigiendo a Mercado Pago…"
+                pending={pendingChoice === "mercado-pago"}
+                disabled={isBooking}
+                onClick={() => confirm("mercado-pago")}
+              />
+            </div>
+          </section>
+        )}
+      </div>
+
+      {showContinueBar && slot && (
+        <div className="bottom-bar fixed inset-x-0 bottom-0 z-40 border-t border-line/80 bg-surface/95 pb-[env(safe-area-inset-bottom)] shadow-lifted backdrop-blur-md">
+          <div className="mx-auto flex max-w-2xl items-center justify-between gap-4 px-6 py-4">
+            <p className="min-w-0 leading-snug">
+              <span className="block text-sm text-muted">Elegiste</span>
+              <span className="block font-bold first-letter:uppercase">
+                {formatLongDate(slot)} · {formatTime(slot)} hs
+              </span>
+            </p>
+            <button type="button" onClick={continueFromSlot} className={`${buttonPrimary} shrink-0`}>
+              Continuar
+              <ArrowRight className="size-5" aria-hidden="true" />
+            </button>
           </div>
-        </section>
+        </div>
       )}
     </div>
   );
 }
 
 function StepTitle({ children }: { children: React.ReactNode }) {
-  return <h2 className="font-display text-2xl font-semibold">{children}</h2>;
+  return <h2 className="font-display text-3xl font-semibold">{children}</h2>;
 }
 
 function StepIndicator({
@@ -362,63 +420,91 @@ function StepIndicator({
   currentIndex: number;
 }) {
   return (
-    <ol className="flex items-start justify-between gap-2">
-      {steps.map((step, i) => {
-        const done = i < currentIndex;
-        const current = i === currentIndex;
-        return (
-          <li
-            key={step}
-            aria-current={current ? "step" : undefined}
-            className="flex flex-1 flex-col items-center gap-2 text-center"
-          >
-            <span
-              className={`grid size-9 place-items-center rounded-full border text-sm font-bold ${
-                current
-                  ? "border-primary bg-primary text-white"
-                  : done
-                    ? "border-primary bg-soft text-primary"
-                    : "border-line bg-surface text-muted"
-              }`}
+    <nav aria-label="Pasos de la reserva" className="flex flex-col gap-3">
+      <p className="text-center font-bold text-muted">
+        Paso {currentIndex + 1} de {steps.length}
+      </p>
+      <ol className="isolate flex items-start">
+        {steps.map((step, i) => {
+          const done = i < currentIndex;
+          const current = i === currentIndex;
+          return (
+            <li
+              key={step}
+              aria-current={current ? "step" : undefined}
+              className="relative flex flex-1 flex-col items-center gap-2 text-center"
             >
-              {done ? <Check className="size-4" aria-label="Completado" /> : i + 1}
-            </span>
-            <span
-              className={`text-xs sm:text-sm ${current ? "font-bold text-primary" : "text-muted"}`}
-            >
-              {STEP_LABELS[step]}
-            </span>
-          </li>
-        );
-      })}
-    </ol>
+              {/* Línea que une con el paso anterior: se rellena al avanzar */}
+              {i > 0 && (
+                <span
+                  aria-hidden="true"
+                  className="absolute top-5 right-1/2 -z-10 h-0.5 w-full bg-line"
+                >
+                  <span
+                    className={`block h-full origin-left bg-primary transition-[scale] duration-300 ease-out-strong ${
+                      i <= currentIndex ? "scale-x-100" : "scale-x-0"
+                    }`}
+                  />
+                </span>
+              )}
+              <span
+                className={`grid size-10 place-items-center rounded-full border-2 font-bold transition-colors duration-200 ${
+                  current
+                    ? "border-primary bg-primary text-white"
+                    : done
+                      ? "border-primary bg-soft text-primary"
+                      : "border-line bg-surface text-muted"
+                }`}
+              >
+                {done ? <Check className="size-5" aria-label="Completado" /> : i + 1}
+              </span>
+              <span className={`text-sm leading-tight ${current ? "font-bold text-primary" : "text-muted"}`}>
+                {STEP_LABELS[step]}
+              </span>
+            </li>
+          );
+        })}
+      </ol>
+    </nav>
   );
 }
 
-function BookingSummary({
-  service,
-  slot,
-  className = "",
+function PaymentOption({
+  icon: Icon,
+  title,
+  hint,
+  pendingLabel,
+  pending,
+  disabled,
+  onClick,
 }: {
-  service: ServiceOption;
-  slot: string;
-  className?: string;
+  icon: LucideIcon;
+  title: string;
+  hint: string;
+  pendingLabel: string;
+  pending: boolean;
+  disabled: boolean;
+  onClick: () => void;
 }) {
-  const rows = [
-    ["Servicio", service.name],
-    ["Precio", service.priceLabel],
-    ["Día", formatLongDate(slot)],
-    ["Hora", `${formatTime(slot)} hs`],
-  ];
   return (
-    <dl className={`${card} flex flex-col gap-3 ${className}`}>
-      {rows.map(([label, value]) => (
-        <div key={label} className="flex justify-between gap-4 border-b border-line pb-3 last:border-0 last:pb-0">
-          <dt className="text-muted">{label}</dt>
-          <dd className="text-right font-semibold">{value}</dd>
-        </div>
-      ))}
-    </dl>
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      aria-busy={pending}
+      className={`${cardInteractive} flex w-full items-center gap-4 border-line/80 hover:border-primary disabled:cursor-not-allowed disabled:active:scale-100 ${
+        disabled && !pending ? "opacity-50" : ""
+      } ${pending ? "border-primary bg-soft" : ""}`}
+    >
+      <span className="grid size-14 shrink-0 place-items-center rounded-full bg-soft text-primary">
+        <Icon className="size-7" strokeWidth={1.75} aria-hidden="true" />
+      </span>
+      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <span className="text-lg font-bold">{pending ? pendingLabel : title}</span>
+        <span className="text-muted">{hint}</span>
+      </span>
+      <ArrowRight className="size-6 shrink-0 text-primary" aria-hidden="true" />
+    </button>
   );
 }
 
@@ -427,30 +513,41 @@ function Field({
   name,
   type = "text",
   autoComplete,
+  inputMode,
+  hint,
   defaultValue,
 }: {
   label: string;
   name: string;
   type?: string;
   autoComplete: string;
+  inputMode?: React.HTMLAttributes<HTMLInputElement>["inputMode"];
+  hint?: string;
   defaultValue?: string;
 }) {
+  const hintId = hint ? `${name}-hint` : undefined;
   return (
-    <label className="flex flex-col gap-1 text-sm font-semibold">
+    <label className="flex flex-col gap-1.5 font-bold">
       {label}
       <input
         name={name}
         type={type}
         autoComplete={autoComplete}
+        inputMode={inputMode}
         defaultValue={defaultValue}
+        aria-describedby={hintId}
         required
         maxLength={type === "email" ? 254 : 60}
         className={`${input} font-normal`}
       />
+      {hint && (
+        <span id={hintId} className="text-sm font-normal text-muted">
+          {hint}
+        </span>
+      )}
     </label>
   );
 }
-
 
 type IdentityMode = BookingIdentity["mode"];
 
@@ -488,7 +585,7 @@ function IdentityForms({
   }
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-5">
       <div className="grid grid-cols-2 gap-3">
         {IDENTITY_OPTIONS.map(({ mode: option, title, hint, icon: Icon }) => {
           const selected = option === mode;
@@ -498,17 +595,17 @@ function IdentityForms({
               type="button"
               onClick={() => setMode(option)}
               aria-pressed={selected}
-              className={`flex flex-col items-center gap-2 rounded-2xl border p-4 text-center shadow-sm transition-colors sm:p-6 ${
-                selected ? "border-primary bg-soft" : "border-line bg-surface hover:border-primary"
+              className={`${cardInteractive} flex flex-col items-center gap-2 text-center ${
+                selected ? "border-primary bg-soft" : "border-line/80 hover:border-primary"
               }`}
             >
               <Icon
-                className={`size-7 ${selected ? "text-primary" : "text-accent"}`}
+                className={`size-8 ${selected ? "text-primary" : "text-accent"}`}
                 strokeWidth={1.5}
                 aria-hidden="true"
               />
-              <span className="font-bold">{title}</span>
-              <span className="text-xs text-muted sm:text-sm">{hint}</span>
+              <span className="text-lg leading-tight font-bold">{title}</span>
+              <span className="text-sm text-muted">{hint}</span>
             </button>
           );
         })}
@@ -516,17 +613,23 @@ function IdentityForms({
 
       {mode && (
         // `key` reinicia el formulario al cambiar de opción
-        <form key={mode} onSubmit={submit} className={`${card} flex flex-col gap-4`}>
+        <form key={mode} onSubmit={submit} className={`${card} step-enter flex flex-col gap-5`}>
           <Field
             label="Email"
             name="email"
             type="email"
             autoComplete="email"
+            inputMode="email"
+            hint={
+              mode === "new"
+                ? "Te mandamos la confirmación del turno a este email."
+                : "El mismo email que usaste la vez anterior."
+            }
             defaultValue={value?.mode === mode ? value.email : undefined}
           />
           {mode === "new" && (
             <>
-              <div className="grid gap-4 sm:grid-cols-2">
+              <div className="grid gap-5 sm:grid-cols-2">
                 <Field
                   label="Nombre"
                   name="firstName"
@@ -545,12 +648,15 @@ function IdentityForms({
                 name="phone"
                 type="tel"
                 autoComplete="tel"
+                inputMode="tel"
+                hint="Por si necesitamos avisarte algún cambio."
                 defaultValue={newValue?.phone}
               />
             </>
           )}
-          <button type="submit" className={`${buttonPrimary} mt-2`}>
+          <button type="submit" className={`${buttonPrimary} mt-1`}>
             Continuar
+            <ArrowRight className="size-5" aria-hidden="true" />
           </button>
         </form>
       )}

@@ -8,6 +8,9 @@ export type CarouselPhoto = { src: string; alt: string };
 
 const INTERVAL_MS = 5000;
 
+const arrowClass =
+  "motion-press absolute top-1/2 grid size-12 -translate-y-1/2 place-items-center rounded-full bg-surface/85 text-foreground shadow-soft backdrop-blur-sm transition-[background-color,scale] duration-150 ease-out-strong hover:bg-surface active:scale-[0.94]";
+
 // Carrusel de fotos con fundido: avanza solo cada 5 segundos (salvo con el mouse encima o con
 // "reducir movimiento" activado en el sistema) y se puede manejar con flechas y puntos.
 export function PhotoCarousel({ photos }: { photos: CarouselPhoto[] }) {
@@ -25,7 +28,7 @@ export function PhotoCarousel({ photos }: { photos: CarouselPhoto[] }) {
 
   return (
     <div
-      className="relative aspect-[4/3] w-full overflow-hidden rounded-2xl border border-line bg-soft shadow-sm md:aspect-[4/5]"
+      className="relative aspect-[4/3] w-full overflow-hidden rounded-[2rem] bg-soft shadow-lifted ring-1 ring-line/60 md:aspect-[4/5]"
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
       onFocus={() => setPaused(true)}
@@ -40,12 +43,12 @@ export function PhotoCarousel({ photos }: { photos: CarouselPhoto[] }) {
           src={photo.src}
           alt={photo.alt}
           fill
-          sizes="(min-width: 768px) 40vw, 100vw"
+          sizes="(min-width: 768px) 45vw, 100vw"
           // La primera foto se ve apenas carga la página
           preload={index === 0}
           aria-hidden={index !== current}
-          className={`object-cover transition-opacity duration-700 ease-in-out ${
-            index === current ? "opacity-100" : "opacity-0"
+          className={`object-cover transition-[opacity,scale] duration-1000 ease-out-strong ${
+            index === current ? "scale-100 opacity-100" : "scale-[1.03] opacity-0"
           }`}
         />
       ))}
@@ -55,32 +58,37 @@ export function PhotoCarousel({ photos }: { photos: CarouselPhoto[] }) {
           <button
             type="button"
             onClick={() => go(current - 1)}
-            className="absolute top-1/2 left-3 grid size-10 -translate-y-1/2 place-items-center rounded-full bg-surface/80 text-foreground shadow-sm backdrop-blur-sm transition-colors hover:bg-surface"
+            className={`${arrowClass} left-3`}
             aria-label="Foto anterior"
           >
-            <ChevronLeft className="size-5" />
+            <ChevronLeft className="size-6" />
           </button>
           <button
             type="button"
             onClick={() => go(current + 1)}
-            className="absolute top-1/2 right-3 grid size-10 -translate-y-1/2 place-items-center rounded-full bg-surface/80 text-foreground shadow-sm backdrop-blur-sm transition-colors hover:bg-surface"
+            className={`${arrowClass} right-3`}
             aria-label="Foto siguiente"
           >
-            <ChevronRight className="size-5" />
+            <ChevronRight className="size-6" />
           </button>
 
-          <div className="absolute bottom-4 left-1/2 flex -translate-x-1/2 gap-2 rounded-full bg-surface/70 px-3 py-2 backdrop-blur-sm">
+          <div className="absolute bottom-3 left-1/2 flex -translate-x-1/2 rounded-full bg-surface/75 px-1 backdrop-blur-sm">
             {photos.map((photo, index) => (
+              // El punto se ve chico, pero el área que se puede tocar es de 44px
               <button
                 key={photo.src}
                 type="button"
                 onClick={() => go(index)}
                 aria-label={`Ver foto ${index + 1}`}
                 aria-current={index === current}
-                className={`h-2 rounded-full transition-all ${
-                  index === current ? "w-6 bg-primary" : "w-2 bg-muted/50 hover:bg-muted"
-                }`}
-              />
+                className="group grid h-11 w-9 place-items-center"
+              >
+                <span
+                  className={`block h-2.5 rounded-full transition-[width,background-color] duration-300 ease-out-strong ${
+                    index === current ? "w-7 bg-primary" : "w-2.5 bg-muted/50 group-hover:bg-muted"
+                  }`}
+                />
+              </button>
             ))}
           </div>
         </>

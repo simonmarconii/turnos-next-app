@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import { formatPrice } from "@/lib/format";
+import { Skeleton, SkeletonList } from "@/components/skeleton";
 import { BookingWizard, type ServiceOption } from "./booking-wizard";
 
 export const metadata: Metadata = { title: "Reservá tu turno" };
@@ -25,11 +26,23 @@ async function BookingLoader() {
   return <BookingWizard services={options} sessionEmail={user?.email ?? null} />;
 }
 
+function BookingSkeleton() {
+  return (
+    <div className="flex flex-col gap-6">
+      <Skeleton className="mx-auto h-20 w-full" />
+      <Skeleton className="h-9 w-64" />
+      <SkeletonList label="Cargando servicios…" count={3} itemClassName="h-32" />
+    </div>
+  );
+}
+
 export default function ReservarPage() {
   return (
-    <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-8 px-6 py-12">
-      <h1 className="text-center font-display text-4xl font-semibold">Reservá tu turno</h1>
-      <Suspense fallback={<p className="text-center text-muted">Cargando servicios…</p>}>
+    <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-8 px-5 py-10 sm:px-6 sm:py-14">
+      <h1 className="text-center font-display text-4xl font-semibold sm:text-5xl">
+        Reservá tu turno
+      </h1>
+      <Suspense fallback={<BookingSkeleton />}>
         <BookingLoader />
       </Suspense>
     </main>

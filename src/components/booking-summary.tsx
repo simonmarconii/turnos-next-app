@@ -9,14 +9,14 @@ export function BookingSummary({
   className?: string;
 }) {
   return (
-    <dl className={`${card} flex flex-col gap-3 text-left ${className}`}>
+    <dl className={`${card} flex flex-col gap-4 text-left text-lg ${className}`}>
       {rows.map(([label, value]) => (
         <div
           key={label}
-          className="flex justify-between gap-4 border-b border-line pb-3 last:border-0 last:pb-0"
+          className="flex flex-wrap justify-between gap-x-4 gap-y-1 border-b border-line/80 pb-4 last:border-0 last:pb-0"
         >
           <dt className="text-muted">{label}</dt>
-          <dd className="text-right font-semibold">{value}</dd>
+          <dd className="text-right font-bold">{value}</dd>
         </div>
       ))}
     </dl>

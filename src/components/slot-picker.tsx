@@ -14,14 +14,17 @@ import {
   type DateKey,
 } from "@/lib/dates";
 
-const WEEKDAYS = ["L", "M", "M", "J", "V", "S", "D"];
+const WEEKDAYS = ["Lu", "Ma", "Mi", "Ju", "Vi", "Sá", "Do"];
 
 function monthOf(key: DateKey): DateKey {
   return `${key.slice(0, 8)}01`;
 }
 
+const monthButton =
+  "motion-press grid size-12 place-items-center rounded-full text-foreground transition-[background-color,scale] duration-150 ease-out-strong hover:bg-soft active:scale-[0.94] disabled:invisible";
+
 // Calendario mensual + horarios libres del día elegido. Se usa en el wizard de reserva y
-// se va a reutilizar para reprogramar turnos.
+// para reprogramar turnos. Elegir un horario solo lo marca: confirmar es un paso aparte.
 export function SlotPicker({
   availability,
   value,
@@ -40,7 +43,7 @@ export function SlotPicker({
 
   if (!firstAvailableDay) {
     return (
-      <p className="rounded-2xl border border-line bg-surface p-6 text-center text-muted">
+      <p className="rounded-3xl border border-line/80 bg-surface p-6 text-center text-muted shadow-soft">
         No quedan horarios disponibles para el próximo mes. Escribinos por WhatsApp y lo
         coordinamos.
       </p>
@@ -58,32 +61,34 @@ export function SlotPicker({
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="rounded-2xl border border-line bg-surface p-4 shadow-sm sm:p-6">
-        <div className="mb-4 flex items-center justify-between">
+      <div className="rounded-3xl border border-line/80 bg-surface p-3 shadow-soft sm:p-6">
+        <div className="mb-3 flex items-center justify-between">
           <button
             type="button"
             onClick={() => setMonth(addMonths(month, -1))}
             disabled={!canGoBack}
-            className="grid size-10 place-items-center rounded-full text-foreground hover:bg-soft disabled:invisible"
+            className={monthButton}
             aria-label="Mes anterior"
           >
-            <ChevronLeft className="size-5" />
+            <ChevronLeft className="size-6" />
           </button>
-          <p className="font-display text-lg font-semibold">{formatMonth(month)}</p>
+          <p className="font-display text-xl font-bold capitalize" aria-live="polite">
+            {formatMonth(month)}
+          </p>
           <button
             type="button"
             onClick={() => setMonth(addMonths(month, 1))}
             disabled={!canGoForward}
-            className="grid size-10 place-items-center rounded-full text-foreground hover:bg-soft disabled:invisible"
+            className={monthButton}
             aria-label="Mes siguiente"
           >
-            <ChevronRight className="size-5" />
+            <ChevronRight className="size-6" />
           </button>
         </div>
 
         <div className="grid grid-cols-7 gap-1 text-center">
-          {WEEKDAYS.map((weekday, i) => (
-            <span key={i} className="pb-2 text-xs font-bold text-muted">
+          {WEEKDAYS.map((weekday) => (
+            <span key={weekday} className="pb-2 text-sm font-bold text-muted">
               {weekday}
             </span>
           ))}
@@ -100,13 +105,13 @@ export function SlotPicker({
                 disabled={!enabled}
                 onClick={() => setSelectedDay(day)}
                 aria-pressed={selected}
-                aria-label={formatLongDate(`${day}T12:00:00Z`)}
-                className={`mx-auto grid aspect-square w-full max-w-11 place-items-center rounded-full text-sm font-semibold transition-colors ${
+                aria-label={`${formatLongDate(`${day}T12:00:00Z`)}${enabled ? "" : ", sin horarios"}`}
+                className={`motion-press mx-auto grid aspect-square w-full max-w-12 place-items-center rounded-full text-lg transition-[background-color,color,scale] duration-150 ease-out-strong ${
                   selected
-                    ? "bg-primary text-white"
+                    ? "bg-primary font-bold text-white shadow-soft"
                     : enabled
-                      ? "text-foreground hover:bg-soft"
-                      : "cursor-not-allowed text-muted/40"
+                      ? "bg-soft font-bold text-primary hover:bg-primary/15 active:scale-[0.92]"
+                      : "cursor-not-allowed text-muted/45 line-through decoration-muted/30"
                 }`}
               >
                 {Number(day.slice(8))}
@@ -114,11 +119,18 @@ export function SlotPicker({
             );
           })}
         </div>
+
+        <p className="mt-4 flex items-center justify-center gap-2 text-sm text-muted">
+          <span className="inline-block size-4 rounded-full bg-soft ring-1 ring-primary/30" />
+          Días con horarios disponibles
+        </p>
       </div>
 
       {selectedDay ? (
         <div className="flex flex-col gap-3">
-          <p className="font-semibold">{formatLongDate(`${selectedDay}T12:00:00Z`)}</p>
+          <p className="text-lg font-bold first-letter:uppercase">
+            Horarios del {formatLongDate(`${selectedDay}T12:00:00Z`).toLowerCase()}
+          </p>
           {slots.length > 0 ? (
             <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
               {slots.map((start) => {
@@ -129,9 +141,9 @@ export function SlotPicker({
                     type="button"
                     onClick={() => onChange(start)}
                     aria-pressed={selected}
-                    className={`h-11 rounded-full border text-sm font-semibold transition-colors ${
+                    className={`motion-press h-14 rounded-2xl border-2 text-lg font-bold transition-[background-color,border-color,color,scale] duration-150 ease-out-strong active:scale-[0.95] ${
                       selected
-                        ? "border-primary bg-primary text-white"
+                        ? "border-primary bg-primary text-white shadow-soft"
                         : "border-line bg-surface text-foreground hover:border-primary"
                     }`}
                   >
@@ -145,7 +157,9 @@ export function SlotPicker({
           )}
         </div>
       ) : (
-        <p className="text-center text-muted">Elegí un día para ver los horarios disponibles.</p>
+        <p className="rounded-2xl border-2 border-dashed border-line p-5 text-center text-muted">
+          Tocá un día del calendario para ver los horarios.
+        </p>
       )}
     </div>
   );

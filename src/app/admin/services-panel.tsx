@@ -17,7 +17,7 @@ export type ServiceRow = {
   isActive: boolean;
 };
 
-const smallButton = "h-9 px-4 text-sm";
+const smallButton = "h-11! px-4! text-sm!";
 
 export function ServicesPanel({ services }: { services: ServiceRow[] }) {
   // null = cerrado, "new" = crear, ServiceRow = editar
@@ -157,7 +157,7 @@ function ServiceForm({ service, onDone }: { service: ServiceRow | null; onDone: 
           maxLength={300}
           rows={3}
           defaultValue={service?.description ?? ""}
-          className={`${input} h-auto py-3 font-normal`}
+          className={`${input} h-auto! py-3 font-normal`}
         />
       </label>
       <div className="grid gap-4 sm:grid-cols-2">
