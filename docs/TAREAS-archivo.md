@@ -56,3 +56,17 @@ Formato: el mismo que en `TAREAS.md`, con estado `confirmada` y además:
 - **Sesiones:** 2026-12-04
 - **Confirmada:** 2026-12-04
 - **Commits:** 5487a74
+
+## T005 — Persistir el vencimiento de reservas de Mercado Pago
+- **Estado:** confirmada
+- **Depende de:** —
+- **Descripción:** hoy el vencimiento es solo en lectura (D012). Que un `PENDING_PAYMENT` con
+  `reservedUntil` vencido pase a `EXPIRED` en la base y su `Payment` pendiente a `CANCELLED`. Decidir
+  mecanismo (cron vs. escritura lazy) y registrarlo en DECISIONES.
+- **Criterios de aceptación:**
+  - [x] Decisión registrada (reemplaza a D012).
+  - [x] Después del vencimiento, turno y pago quedan actualizados en la base.
+  - [x] Un pago aprobado tardío sigue funcionando como en D015.
+- **Sesiones:** 2026-12-04
+- **Confirmada:** 2026-12-04
+- **Commits:** ccf58d7

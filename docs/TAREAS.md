@@ -35,18 +35,6 @@ Formato:
   - [ ] El motivo se valida en el servidor (largo máximo).
 - **Sesiones:** —
 
-## T005 — Persistir el vencimiento de reservas de Mercado Pago
-- **Estado:** hecha
-- **Depende de:** —
-- **Descripción:** hoy el vencimiento es solo en lectura (D012). Que un `PENDING_PAYMENT` con
-  `reservedUntil` vencido pase a `EXPIRED` en la base y su `Payment` pendiente a `CANCELLED`. Decidir
-  mecanismo (cron vs. escritura lazy) y registrarlo en DECISIONES.
-- **Criterios de aceptación:**
-  - [x] Decisión registrada (reemplaza a D012).
-  - [x] Después del vencimiento, turno y pago quedan actualizados en la base.
-  - [x] Un pago aprobado tardío sigue funcionando como en D015.
-- **Sesiones:** 2026-12-04
-
 ## T006 — Pago aprobado fuera de término: avisar al cliente y definir reembolso
 - **Estado:** pendiente
 - **Depende de:** —
