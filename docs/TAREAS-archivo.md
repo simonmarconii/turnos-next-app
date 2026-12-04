@@ -28,3 +28,17 @@ Formato: el mismo que en `TAREAS.md`, con estado `confirmada` y además:
 - **Sesiones:** 2026-12-04
 - **Confirmada:** 2026-12-04
 - **Commits:** 2176460
+
+## T002 — Base de tests con Vitest
+- **Estado:** confirmada
+- **Depende de:** —
+- **Descripción:** instalar Vitest para testear la lógica pura y dejar tests iniciales de fechas y
+  reglas de turnos.
+- **Criterios de aceptación:**
+  - [x] `npm test` corre Vitest y pasa.
+  - [x] Tests de `src/lib/dates.ts` (zona horaria, bordes de mes) y `src/lib/appointments.ts`
+    (24 hs, `effectiveStatus`, permisos, `paymentLabel`).
+  - [x] `npm run lint` y `npm run build` siguen pasando.
+- **Sesiones:** 2026-12-04
+- **Confirmada:** 2026-12-04
+- **Commits:** 2176460
