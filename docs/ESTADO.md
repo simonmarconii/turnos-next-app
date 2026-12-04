@@ -1,14 +1,14 @@
 # Estado del proyecto
 
 > Foto del presente, sin historial. Se reescribe entera en cada `/cierre`.
-> Última actualización: 2026-12-04 (T001, T002).
+> Última actualización: 2026-12-04 (T003).
 
 ## Resumen
 La web de reservas de **Pedicuría Virginia** está funcional de punta a punta: reserva con o sin
-cuenta, pago en el local o con Mercado Pago Checkout Pro, webhook de pagos, emails, panel de
-administración y "Mis turnos". Lo pendiente son flecos de pagos (vencimientos persistidos, pago
-fuera de término, reembolsos/contracargos), el webhook de Clerk, el motivo al reprogramar y algunos
-bugs y ajustes de UI (ver `TAREAS.md`).
+cuenta, pago en el local o con Mercado Pago Checkout Pro, webhooks de pagos y de Clerk, emails,
+panel de administración y "Mis turnos". Lo pendiente son flecos de pagos (vencimientos persistidos,
+pago fuera de término, reembolsos/contracargos), el motivo al reprogramar, el destino después de
+iniciar sesión, los otros eventos de Clerk y algunos bugs y ajustes de UI (ver `TAREAS.md`).
 
 ## Qué funciona hoy
 
@@ -40,8 +40,16 @@ bugs y ajustes de UI (ver `TAREAS.md`).
 ### Cuentas
 - Shadow accounts: upsert de `User` por email + cuenta de Clerk sin contraseña (email `reserved`) en
   `after()`. Para MP se crea al iniciar el checkout.
-- Vinculación por email verificado en `getCurrentUser`. **No existe el webhook de Clerk** (T003).
+- Webhook `POST /api/webhooks/clerk` (D025): firma svix, idempotencia con `WebhookEvent` (`svix-id`),
+  `user.created` con email primario verificado vincula el `clerkId` al `User` existente o lo crea.
+  Sin email verificado (shadow accounts) u otros eventos → `IGNORED`. Probado con un registro real
+  vía túnel y con requests firmadas.
+- `getCurrentUser` sigue vinculando por email verificado como respaldo (D007); ambos caminos usan
+  `linkClerkUser`.
+- `user.updated` / `user.deleted` no se procesan (T014).
 - Login por código de 6 dígitos depende de la config de Clerk (ver "Config externa").
+- Destino después de iniciar sesión: la página desde donde se tocó el botón, o `/dashboard` como
+  respaldo; el link "Administración" puede no aparecer hasta refrescar (T015).
 
 ### Emails (Resend)
 - Turno reservado/confirmado (cliente + admins, con indicación de cómo iniciar sesión), reprogramado
@@ -68,11 +76,12 @@ bugs y ajustes de UI (ver `TAREAS.md`).
 - Identidad visual según D018–D021; solo modo claro.
 
 ## Tests y calidad
-- Vitest configurado: 19 tests de lógica pura (`dates`, `appointments`) pasando.
+- Vitest: 28 tests de lógica pura (`dates`, `appointments`, `clerk-webhook`) pasando.
 - `npm run lint`: 0 errores, 1 warning existente (`highlights` sin usar en `src/app/page.tsx`).
-- `npm run build`: compila y pasa el type-check. La CLI de Next 16.4.2 muestra un aviso de
-  vulnerabilidad de seguridad que recomienda actualizar Next (sin tarea todavía).
-- No hay tests de integración/E2E (T012).
+- `npm run build`: compila y pasa el type-check, pero la CLI de Next 16.4.2 a veces corta con
+  `SecurityFatalError` (aviso de vulnerabilidad); reintentar termina con código 0 (T013).
+- No hay tests de integración/E2E (T012). Sin probar en el webhook de Clerk: falta de secreto → 500 y
+  error de procesamiento → `FAILED` + 500.
 
 ## Deuda técnica
 - Libs de Supabase (`src/lib/supabase/*`) y dependencia sin uso; `formatEmailDateTime` sin uso; SVGs
@@ -82,8 +91,15 @@ bugs y ajustes de UI (ver `TAREAS.md`).
 - El handle de Instagram en `site.ts` podría ser un valor de ejemplo: confirmar con el dueño.
 
 ## Config externa necesaria
-- **Clerk:** activar "Email verification code" como forma de inicio de sesión.
+- **Clerk:**
+  - Activar "Email verification code" como forma de inicio de sesión.
+  - Webhook: en el Dashboard (Configure → Webhooks) un endpoint a `https://<dominio>/api/webhooks/clerk`
+    suscripto a `user.created`; su "Signing Secret" va en `CLERK_WEBHOOK_SIGNING_SECRET`. Development
+    ya está configurado (con túnel); **falta el endpoint de Production** (otro secreto, cargarlo en el
+    hosting).
 - **Mercado Pago:** `MERCADO_PAGO_WEBHOOK_SECRET` y webhook apuntando a `/api/webhooks/mercadopago`.
 - **`APP_URL` https:** sin https MP no recibe `notification_url` ni `auto_return` (en local la
   confirmación llega por la sincronización de `/reservar/pago`).
 - **Resend:** dominio verificado para `EMAIL_FROM`.
+- **Túneles en local:** sirven para recibir webhooks; la app se navega por `http://localhost:3000`
+  (por el túnel las Server Actions fallan por `x-forwarded-host` ≠ `origin`).

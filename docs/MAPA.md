@@ -55,6 +55,7 @@ La autenticación se decide en `src/proxy.ts` (reemplazo de `middleware` en Next
 | `/admin` | `page.tsx`, `appointments-panel.tsx`, `services-panel.tsx`, `blocks-panel.tsx`, `actions.ts` | ADMIN (`requireAdmin` redirige a `/`) | Turnos (filtros en la URL `?estado=&desde=&hasta=`), servicios y bloqueos |
 | `/sign-in`, `/sign-up` | `[[...sign-in]]/page.tsx`, `[[...sign-up]]/page.tsx` | Pública | Componentes de Clerk |
 | `POST /api/webhooks/mercadopago` | `api/webhooks/mercadopago/route.ts` | Pública (firma MP) | Webhook de pagos |
+| `POST /api/webhooks/clerk` | `api/webhooks/clerk/route.ts` | Pública (firma svix) | Webhook de Clerk: `user.created` vincula/crea el `User` por email verificado (D025); otros eventos `IGNORED` |
 
 ### Server Actions
 Viven en un `actions.ts` con `"use server"` junto a cada ruta. Validan cada argumento (typeof/regex o
@@ -78,7 +79,9 @@ Después de mutar llaman a `revalidatePath` y mandan emails en `after()`.
 | Archivo | Responsabilidad |
 |---|---|
 | `prisma.ts` | Cliente `prisma` (adapter `PrismaPg` sobre `DATABASE_URL`), singleton global fuera de producción. Importar tipos de `@/generated/prisma/client` |
-| `auth.ts` | `getCurrentUser()` (cacheado; vincula por email verificado), `getAdminUser()` (para actions), `requireAdmin()` (para páginas) |
+| `auth.ts` | `getCurrentUser()` (cacheado; vincula por email verificado con `linkClerkUser`), `getAdminUser()` (para actions), `requireAdmin()` (para páginas) |
+| `clerk-users.ts` | `linkClerkUser({clerkId, email, firstName, lastName})`: única regla de vinculación Clerk ↔ `User` (usada por `getCurrentUser` y el webhook de Clerk) |
+| `clerk-webhook.ts` | Lógica pura del webhook de Clerk: `verifiedPrimaryEmail(userJSON)` (email primario verificado en minúsculas, o null) |
 | `availability.ts` | `getAvailability(db, duración, {range?, excludeAppointmentId?})`, `isSlotAvailable`, `lockSchedule(tx)` (advisory lock), `bookingWindow`, `OCCUPYING_STATUSES` |
 | `appointment-mutations.ts` | `cancelAppointment`, `rescheduleAppointment` (mantiene la duración reservada), `bookedDurationMinutes`, `parseStart` |
 | `appointments.ts` | Reglas puras compartidas cliente/servidor: `canCancel`, `canReschedule`, `canComplete`, `canRegisterPayment`, `isActiveStatus`, `isWithinChangeLimit`, `paymentLabel`, `effectiveStatus` |
@@ -169,8 +172,13 @@ Pagos `IN_STORE`: solo `PENDING` y `PAID`.
   `PENDING_PAYMENT` vigentes y `BlockedSchedule`. Toda escritura que tome horario hace
   `lockSchedule(tx)` + `isSlotAvailable(...)` dentro de la transacción.
 - **Emails:** siempre `after(() => notifyX(...))`; la acción no espera ni falla por el email.
-- **Webhooks:** registrar en `WebhookEvent` para idempotencia; consultar la API del proveedor en vez de
-  confiar en el cuerpo.
+- **Webhooks:** verificar la firma (401 si es inválida), registrar en `WebhookEvent` para
+  idempotencia (si ya está `PROCESSED`/`IGNORED` → 200 sin reprocesar), responder 500 si falla el
+  procesamiento para que el proveedor reintente. Mercado Pago: consultar la API en vez de confiar en
+  el cuerpo. Clerk: el cuerpo viene firmado por svix y se usa directo.
+- **Probar webhooks en local:** hace falta un túnel https (cloudflared, ngrok, dev tunnels) para que
+  el proveedor llegue a `localhost`; la app se navega igual por `http://localhost:3000` (por el túnel
+  las Server Actions fallan: `x-forwarded-host` no coincide con `origin`).
 
 ## Variables de entorno (solo nombres)
 
@@ -178,13 +186,15 @@ Pagos `IN_STORE`: solo `PENDING` y `PAID`.
 `ADMIN_EMAIL` (seed) · `APP_URL` (back_urls, notification_url y links de emails; https para que MP
 mande webhooks) · `EMAIL_FROM` · `RESEND_API_KEY` · `MERCADO_PAGO_ACCESS_TOKEN` ·
 `MERCADO_PAGO_WEBHOOK_SECRET` · `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` · `CLERK_SECRET_KEY` ·
+`CLERK_WEBHOOK_SIGNING_SECRET` (signing secret `whsec_…` del endpoint del webhook en el Dashboard de
+Clerk; uno distinto por instancia Development/Production) ·
 `NEXT_PUBLIC_CLERK_SIGN_IN_URL` / `_SIGN_UP_URL` / `_FALLBACK_REDIRECT_URL` · (sin uso:
 `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `MERCADO_PAGO_PUBLIC_KEY`).
 
 ## Tests
 
 - Vitest: archivos `*.test.ts` al lado del módulo (`src/lib/dates.test.ts`,
-  `src/lib/appointments.test.ts`). Solo lógica pura: sin base de datos ni red. Importar
+  `src/lib/appointments.test.ts`, `src/lib/clerk-webhook.test.ts`). Solo lógica pura: sin base de datos ni red. Importar
   `describe/it/expect` de `vitest` explícitamente.
 - Lo que depende de la base o de la UI se verifica con `npm run dev` en el navegador (agente
   `tester`). E2E con Playwright: T012.

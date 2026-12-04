@@ -68,11 +68,28 @@ Reglas:
 
 ### D007 — Vinculación de cuentas de Clerk por email verificado en `getCurrentUser`
 - **Decisión:** si una sesión de Clerk no tiene `User` con ese `clerkId`, `getCurrentUser`
-  (`src/lib/auth.ts`) lo vincula por el email primario **verificado** (upsert). El webhook
-  `user.created` de la spec original todavía no existe (ver T003).
+  (`src/lib/auth.ts`) lo vincula por el email primario **verificado** (upsert). Desde T003 el
+  webhook `user.created` hace la misma vinculación y esto queda como respaldo (ver D025).
 - **Motivo:** funciona sin depender de webhooks y cubre a quien se registra sin haber reservado.
 - **Alternativas descartadas:** vincular por email sin verificar (permitiría apropiarse de turnos
   ajenos).
+- **Fecha:** 2026-12-04
+
+### D025 — Webhook de Clerk `user.created` complementa a D007
+- **Decisión:** `POST /api/webhooks/clerk` verifica la firma svix (`verifyWebhook` de
+  `@clerk/nextjs/webhooks` con `CLERK_WEBHOOK_SIGNING_SECRET`), registra el evento en `WebhookEvent`
+  (provider `CLERK`, `externalId` = `svix-id`) y, con `user.created`, vincula por email primario
+  **verificado** con `linkClerkUser` (`src/lib/clerk-users.ts`), la misma función que usa
+  `getCurrentUser`. Si ya hay un `User` con ese `clerkId` no hace nada; si el email existe le pone el
+  `clerkId` (reemplazando uno anterior, p. ej. cuenta de Clerk borrada y recreada); si no, lo crea.
+  Sin email verificado (shadow accounts de D006, email `reserved`) el evento queda `IGNORED`: esas
+  cuentas las vincula `ensureClerkAccount`. Otros tipos de evento: `IGNORED`. Error → `FAILED` + 500
+  para que svix reintente. `getCurrentUser` se mantiene como respaldo si el webhook no llegó.
+- **Motivo:** vincular apenas se crea la cuenta, sin esperar a la primera request con sesión, y con
+  una sola regla de vinculación para los dos caminos.
+- **Alternativas descartadas:** reemplazar la vinculación de `getCurrentUser` por el webhook (si el
+  webhook se demora o falla, el usuario no vería sus turnos); instalar `svix` aparte (Clerk ya trae
+  la verificación).
 - **Fecha:** 2026-12-04
 
 ### D008 — Un solo local, nombre y contactos en configuración

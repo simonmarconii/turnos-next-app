@@ -25,16 +25,16 @@ Formato:
 ---
 
 ## T003 — Webhook de Clerk `user.created`
-- **Estado:** pendiente
+- **Estado:** hecha
 - **Depende de:** —
 - **Descripción:** ruta `POST /api/webhooks/clerk` que verifique la firma (svix), registre el evento
   en `WebhookEvent` (provider `CLERK`, `externalId` = `svix-id`) y vincule el `clerkId` al `User` por
   email verificado. Hoy la vinculación solo ocurre en `getCurrentUser` (D007).
 - **Criterios de aceptación:**
-  - [ ] Firma inválida → 401; evento repetido → 200 sin reprocesar.
-  - [ ] `user.created` con email verificado existente vincula el `clerkId`; si no existe, crea el `User`.
-  - [ ] Nueva variable de entorno documentada en MAPA.md.
-- **Sesiones:** —
+  - [x] Firma inválida → 401; evento repetido → 200 sin reprocesar.
+  - [x] `user.created` con email verificado existente vincula el `clerkId`; si no existe, crea el `User`.
+  - [x] Nueva variable de entorno documentada en MAPA.md.
+- **Sesiones:** 2026-12-04
 
 ## T004 — Motivo opcional al reprogramar
 - **Estado:** pendiente
@@ -145,4 +145,33 @@ Formato:
 - **Criterios de aceptación:**
   - [ ] `npm run build` sin el aviso de seguridad.
   - [ ] Lint, tests y flujos principales siguen funcionando.
+- **Sesiones:** —
+
+## T014 — Webhooks de Clerk `user.updated` y `user.deleted`
+- **Estado:** pendiente
+- **Depende de:** T003
+- **Descripción:** hoy el webhook de Clerk solo procesa `user.created` (D025). Con `user.updated`,
+  sincronizar nombre y un cambio de email primario verificado; con `user.deleted`, desvincular el
+  `clerkId` del `User` (sin borrar sus turnos).
+- **Criterios de aceptación:**
+  - [ ] `user.updated` actualiza nombre/apellido y el email si el nuevo primario está verificado y no
+    pertenece a otro `User`.
+  - [ ] `user.deleted` deja `clerkId` en null y el `User` y sus turnos intactos.
+  - [ ] Ambos eventos idempotentes en `WebhookEvent`; endpoint de Clerk suscripto a los dos eventos
+    (documentado en ESTADO.md).
+- **Sesiones:** —
+
+## T015 — Después de iniciar sesión o registrarse, ir al home con la sesión cargada
+- **Estado:** pendiente
+- **Depende de:** —
+- **Descripción:** hoy el destino depende de desde dónde se entra: los botones del header mandan
+  `redirect_url` a la página actual y el respaldo (`NEXT_PUBLIC_CLERK_*_FALLBACK_REDIRECT_URL`) es
+  `/dashboard`. Además, el link "Administración" se arma en el servidor (`AuthNav` → `getCurrentUser`)
+  y puede no aparecer hasta refrescar. Definir si una página protegida (p. ej. `/dashboard`) vuelve a
+  esa página tras el login o va igual al home.
+- **Criterios de aceptación:**
+  - [ ] Iniciar sesión o registrarse desde el header (o el menú mobile) termina en `/`.
+  - [ ] Al llegar, el header muestra "Mis turnos", el avatar y, si es ADMIN, "Administración", sin
+    refrescar.
+  - [ ] Variables de redirección documentadas en MAPA.md y decisión nueva sobre el destino.
 - **Sesiones:** —
