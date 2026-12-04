@@ -5,7 +5,7 @@ import type {
 } from "@/generated/prisma/client";
 import { bookingConfig } from "@/config/booking";
 
-// Reglas sobre lo que el cliente puede hacer con sus turnos (sección 7.6 de la doc).
+// Reglas sobre lo que el cliente puede hacer con sus turnos (D004 en docs/DECISIONES.md).
 // Se usan para mostrar los botones y, otra vez, en las Server Actions.
 
 // Resultado de las Server Actions que modifican turnos, servicios o bloqueos
@@ -67,7 +67,7 @@ export function paymentLabel(payments: { method: PaymentMethod; status: PaymentS
 }
 
 // Un turno esperando pago cuya reserva venció ya está vencido aunque el registro todavía no se
-// haya actualizado (sección 4.3)
+// haya actualizado (D012)
 export function effectiveStatus(
   appointment: { status: AppointmentStatus; reservedUntil: Date | null },
   now = new Date(),

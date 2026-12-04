@@ -20,7 +20,7 @@ import {
 import { getAvailability, type Availability } from "@/lib/availability";
 import { notifyCancelled, notifyRescheduled } from "@/lib/notifications";
 
-// Acciones del cliente sobre sus propios turnos (sección 7.6 de la doc). Todas verifican que el
+// Acciones del cliente sobre sus propios turnos (D004 en docs/DECISIONES.md). Todas verifican que el
 // turno sea del usuario logueado y el límite de 24 hs: no alcanza con esconder los botones.
 
 const LIMIT_MESSAGE =

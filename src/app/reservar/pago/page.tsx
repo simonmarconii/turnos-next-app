@@ -25,7 +25,7 @@ import { AutoRefresh } from "./auto-refresh";
 
 export const metadata: Metadata = { title: "Tu pago" };
 
-// Página de vuelta del checkout de Mercado Pago (back_urls, sección 4.4 de la doc). Mercado Pago
+// Página de vuelta del checkout de Mercado Pago (back_urls, D013 en docs/DECISIONES.md). Mercado Pago
 // agrega a la URL `external_reference` (el id del Payment), `payment_id` y `status`. El estado
 // que se muestra sale de la base, nunca de la URL: `status` solo se usa para elegir el mensaje
 // mientras el pago todavía no se sincronizó.

@@ -9,7 +9,7 @@ import {
   type SyncOutcome,
 } from "@/lib/mercadopago-payments";
 
-// Webhook de Mercado Pago (sección 4.5 de la doc). Es pública (ver src/proxy.ts): la autenticidad
+// Webhook de Mercado Pago (D013 en docs/DECISIONES.md). Es pública (ver src/proxy.ts): la autenticidad
 // se verifica con la firma `x-signature`. El procesamiento del pago está en
 // src/lib/mercadopago-payments.ts, compartido con la página de vuelta del checkout.
 

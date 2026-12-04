@@ -556,7 +556,7 @@ const IDENTITY_OPTIONS: { mode: IdentityMode; title: string; hint: string; icon:
   { mode: "existing", title: "Ya reservé antes", hint: "Solo tu email", icon: UserCheck },
 ];
 
-// Paso 3 (sección 3.1): dos botones y, debajo, el formulario de la opción elegida
+// Paso 3 (D006): dos botones y, debajo, el formulario de la opción elegida
 function IdentityForms({
   value,
   onSubmit,

@@ -1,6 +1,6 @@
 import type { AppointmentStatus } from "@/generated/prisma/client";
 
-// Etiquetas de estado de la sección 7.1 de la doc. Se usan en "Mis turnos" y en el panel admin.
+// Etiquetas de estado (D021 en docs/DECISIONES.md). Se usan en "Mis turnos" y en el panel admin.
 const STATUS_STYLES: Record<AppointmentStatus, { label: string; className: string; dot: string }> = {
   PENDING_PAYMENT: { label: "Esperando pago", className: "bg-amber-100 text-amber-900", dot: "bg-amber-500" },
   PENDING: { label: "Reservado", className: "bg-soft text-primary", dot: "bg-primary" },

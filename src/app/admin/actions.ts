@@ -23,7 +23,7 @@ import {
 import { getAvailability, type Availability } from "@/lib/availability";
 import { addDays, formatLongDate, formatTime, zonedTime } from "@/lib/dates";
 
-// Acciones del panel de administración (sección 7.5 de la doc). Cada una vuelve a verificar el
+// Acciones del panel de administración (ver /admin en docs/MAPA.md). Cada una vuelve a verificar el
 // rol: una Server Action se puede llamar directamente, sin pasar por la página.
 
 const FORBIDDEN: ActionResult = { ok: false, message: "No tenés permisos para hacer esto." };

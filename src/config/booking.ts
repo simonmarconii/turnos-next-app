@@ -1,4 +1,4 @@
-// Reglas de negocio de las reservas (sección 7.8 de docs/documentacion_proyecto.md).
+// Reglas de negocio de las reservas (D002–D004 y D011 en docs/DECISIONES.md).
 export const bookingConfig = {
   // Todos los horarios del local se interpretan en esta zona, sin importar dónde esté el cliente
   timeZone: "America/Argentina/Buenos_Aires",

@@ -1,0 +1,174 @@
+# Tareas (backlog activo)
+
+Reglas:
+- **ID:** `T` + 3 dígitos, único y nunca reutilizado. El próximo ID es el mayor entre este archivo y
+  `TAREAS-archivo.md`, más uno.
+- **Estados:** `pendiente` → `hecha` → `confirmada`.
+  - `hecha`: la pone `/cierre` cuando todos los criterios de aceptación se verificaron.
+  - `confirmada`: **solo** la pone `/confirmar`, que además mueve la tarea a `TAREAS-archivo.md`.
+    Una tarea nunca está en los dos archivos.
+- Una tarea solo se puede empezar si está `pendiente` y todas sus dependencias están confirmadas.
+- Las tareas nuevas que surgen en una sesión se agregan al final, en estado `pendiente`.
+
+Formato:
+
+```
+## T000 — Título corto
+- **Estado:** pendiente | hecha
+- **Depende de:** — | T00X, T00Y
+- **Descripción:** qué y por qué.
+- **Criterios de aceptación:**
+  - [ ] criterio verificable
+- **Sesiones:** fechas de docs/sesiones/ donde se trabajó (las completa /cierre)
+```
+
+---
+
+## T001 — Reestructurar la documentación y el flujo de trabajo
+- **Estado:** hecha
+- **Depende de:** —
+- **Descripción:** reemplazar `docs/documentacion_proyecto.md` por docs vivos (TAREAS, TAREAS-archivo,
+  ESTADO, MAPA, DECISIONES, sesiones), ajustar las skills `/inicio`, `/cierre` y `/confirmar`, crear
+  los agentes `ui-ux` y `tester` y reescribir `CLAUDE.md`.
+- **Criterios de aceptación:**
+  - [x] Los seis documentos existen con su formato y contenido inicial migrado de la spec y del código.
+  - [x] Las skills usan los estados pendiente/hecha/confirmada y sesiones `docs/sesiones/AAAA-MM-DD.md`.
+  - [x] Existen `.claude/agents/ui-ux.md` y `.claude/agents/tester.md`.
+  - [x] `CLAUDE.md` describe proyecto, stack, comandos, docs y flujo de trabajo.
+  - [x] `docs/documentacion_proyecto.md` eliminado y sin referencias en el código.
+- **Sesiones:** 2026-12-04
+
+## T002 — Base de tests con Vitest
+- **Estado:** hecha
+- **Depende de:** —
+- **Descripción:** instalar Vitest para testear la lógica pura y dejar tests iniciales de fechas y
+  reglas de turnos.
+- **Criterios de aceptación:**
+  - [x] `npm test` corre Vitest y pasa.
+  - [x] Tests de `src/lib/dates.ts` (zona horaria, bordes de mes) y `src/lib/appointments.ts`
+    (24 hs, `effectiveStatus`, permisos, `paymentLabel`).
+  - [x] `npm run lint` y `npm run build` siguen pasando.
+- **Sesiones:** 2026-12-04
+
+## T003 — Webhook de Clerk `user.created`
+- **Estado:** pendiente
+- **Depende de:** —
+- **Descripción:** ruta `POST /api/webhooks/clerk` que verifique la firma (svix), registre el evento
+  en `WebhookEvent` (provider `CLERK`, `externalId` = `svix-id`) y vincule el `clerkId` al `User` por
+  email verificado. Hoy la vinculación solo ocurre en `getCurrentUser` (D007).
+- **Criterios de aceptación:**
+  - [ ] Firma inválida → 401; evento repetido → 200 sin reprocesar.
+  - [ ] `user.created` con email verificado existente vincula el `clerkId`; si no existe, crea el `User`.
+  - [ ] Nueva variable de entorno documentada en MAPA.md.
+- **Sesiones:** —
+
+## T004 — Motivo opcional al reprogramar
+- **Estado:** pendiente
+- **Depende de:** —
+- **Descripción:** campo opcional "Motivo" en el modal de reprogramar (admin y cliente) que se
+  incluya en el email de turno reprogramado.
+- **Criterios de aceptación:**
+  - [ ] El modal muestra el campo opcional en admin y en Mis turnos.
+  - [ ] El email de reprogramación muestra el motivo si se cargó y no muestra nada si no.
+  - [ ] El motivo se valida en el servidor (largo máximo).
+- **Sesiones:** —
+
+## T005 — Persistir el vencimiento de reservas de Mercado Pago
+- **Estado:** pendiente
+- **Depende de:** —
+- **Descripción:** hoy el vencimiento es solo en lectura (D012). Que un `PENDING_PAYMENT` con
+  `reservedUntil` vencido pase a `EXPIRED` en la base y su `Payment` pendiente a `CANCELLED`. Decidir
+  mecanismo (cron vs. escritura lazy) y registrarlo en DECISIONES.
+- **Criterios de aceptación:**
+  - [ ] Decisión registrada (reemplaza a D012).
+  - [ ] Después del vencimiento, turno y pago quedan actualizados en la base.
+  - [ ] Un pago aprobado tardío sigue funcionando como en D015.
+- **Sesiones:** —
+
+## T006 — Pago aprobado fuera de término: avisar al cliente y definir reembolso
+- **Estado:** pendiente
+- **Depende de:** —
+- **Descripción:** cuando un pago aprobado llega sin horario disponible, mandar email al cliente.
+  Avisar también a los admins si se aprueba un pago de un turno cancelado. Definir si el reembolso
+  sigue siendo manual (D005) o se automatiza.
+- **Criterios de aceptación:**
+  - [ ] Email al cliente en el caso "pagado sin horario".
+  - [ ] Email a admins por pago aprobado sobre turno cancelado.
+  - [ ] Decisión sobre el reembolso registrada.
+- **Sesiones:** —
+
+## T007 — Mostrar bien reembolsos, rechazos y contracargos
+- **Estado:** pendiente
+- **Depende de:** —
+- **Descripción:** `paymentLabel` muestra "Mercado Pago (pendiente)" para `REFUNDED`,
+  `CHARGED_BACK`, `REJECTED` y `CANCELLED`. Etiquetas correctas en admin y Mis turnos, y aviso a los
+  admins ante un contracargo.
+- **Criterios de aceptación:**
+  - [ ] Cada estado de pago tiene su etiqueta (con test en `appointments.test.ts`).
+  - [ ] Email a admins cuando un pago pasa a `CHARGED_BACK`.
+- **Sesiones:** —
+
+## T008 — Bugs de Mis turnos
+- **Estado:** pendiente
+- **Depende de:** —
+- **Descripción:** (a) "Completar pago" se oculta cuando faltan menos de 24 hs y después de un intento
+  rechazado con la reserva vigente; (b) el saludo `<h1>` queda vacío si el usuario no tiene nombre;
+  (c) pasadas las 24 hs, los botones deben verse deshabilitados con el texto "Faltan menos de 24 hs
+  para tu turno: escribinos por WhatsApp" y el link.
+- **Criterios de aceptación:**
+  - [ ] "Completar pago" visible para todo `PENDING_PAYMENT` con reserva vigente.
+  - [ ] Saludo con alternativa cuando no hay nombre.
+  - [ ] Botones deshabilitados + texto "escribinos" + link a WhatsApp.
+- **Sesiones:** —
+
+## T009 — Ajustes del paso 4 del wizard y pantalla final
+- **Estado:** pendiente
+- **Depende de:** —
+- **Descripción:** "Pagar con Mercado Pago" como botón principal y "Pagar en el local" como
+  secundario; texto "Te reservamos el horario por 10 minutos mientras completás el pago. Si no se
+  completa, el horario se libera."; en la pantalla final, "Te enviamos los detalles a {email}".
+- **Criterios de aceptación:**
+  - [ ] Jerarquía de botones y texto de los 10 minutos visibles en mobile y desktop.
+  - [ ] La pantalla final muestra el email al que se mandaron los detalles.
+- **Sesiones:** —
+
+## T010 — Limpieza de código y repo
+- **Estado:** pendiente
+- **Depende de:** —
+- **Descripción:** borrar `src/lib/supabase/*` y `@supabase/supabase-js` si siguen sin uso,
+  `formatEmailDateTime`, los SVG de create-next-app en `public/`, el TODO viejo de `site.ts` y la
+  variable `highlights` sin usar de `src/app/page.tsx`; agregar `server-only` a `mercadopago.ts`,
+  `resend.ts` y `email.ts`; crear `.env.example` y un README del proyecto.
+- **Criterios de aceptación:**
+  - [ ] Lint sin warnings; build y tests pasan.
+  - [ ] `.env.example` con todas las variables de MAPA.md (sin valores).
+- **Sesiones:** —
+
+## T011 — Modo oscuro
+- **Estado:** pendiente
+- **Depende de:** —
+- **Descripción:** para más adelante (D020). Definir paleta oscura que mantenga la identidad cálida.
+- **Criterios de aceptación:**
+  - [ ] Decisión de paleta registrada (reemplaza a D020).
+  - [ ] Todas las pantallas legibles en modo oscuro.
+- **Sesiones:** —
+
+## T012 — Tests E2E con Playwright
+- **Estado:** pendiente
+- **Depende de:** T002
+- **Descripción:** Playwright para los flujos principales: reserva con pago en el local, acciones del
+  admin y Mis turnos (con base de datos de prueba).
+- **Criterios de aceptación:**
+  - [ ] `npm run test:e2e` corre los flujos contra una base de prueba.
+  - [ ] Documentado en MAPA.md y usado por el agente `tester`.
+- **Sesiones:** —
+
+## T013 — Actualizar Next.js por aviso de seguridad
+- **Estado:** pendiente
+- **Depende de:** —
+- **Descripción:** `npm run build` con Next 16.4.2 muestra un aviso de vulnerabilidad conocida.
+  Revisar el advisory y actualizar Next (y `eslint-config-next`) a una versión corregida.
+- **Criterios de aceptación:**
+  - [ ] `npm run build` sin el aviso de seguridad.
+  - [ ] Lint, tests y flujos principales siguen funcionando.
+- **Sesiones:** —

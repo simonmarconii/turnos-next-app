@@ -27,7 +27,7 @@ export function bookingWindow(now: Date): { minDate: DateKey; maxDate: DateKey }
   return { minDate, maxDate: addMonths(minDate, bookingConfig.maxMonthsAhead) };
 }
 
-// Estados que ocupan el horario (sección 6.2 de la doc). PENDING_PAYMENT se trata aparte.
+// Estados que ocupan el horario (tabla de estados en docs/MAPA.md). PENDING_PAYMENT se trata aparte.
 export const OCCUPYING_STATUSES = ["PENDING", "CONFIRMED", "RESCHEDULED", "COMPLETED"] as const;
 
 // Clave fija del advisory lock que serializa las reservas y reprogramaciones: atiende una sola

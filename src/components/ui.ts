@@ -1,4 +1,4 @@
-// Clases compartidas para los elementos que se repiten en todas las pantallas (sección 7.1 de la doc).
+// Clases compartidas para los elementos que se repiten en todas las pantallas (D018 en docs/DECISIONES.md).
 // Pensadas para personas mayores: botones altos (48–56px), textos grandes y feedback al tocar.
 
 // Transición de color + escala al presionar: confirma que el toque "se sintió".

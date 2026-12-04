@@ -16,7 +16,7 @@ import { siteConfig } from "@/config/site";
 // cliente y para el admin. Los textos de cada caso se arman en src/lib/notifications.ts.
 //
 // Los clientes de correo (Gmail, Outlook) ignoran las clases CSS: todos los estilos van inline.
-// Los colores son los de la sección 7.1 de la doc; las fuentes del sitio no cargan en la mayoría
+// Los colores son los de D018 (docs/DECISIONES.md); las fuentes del sitio no cargan en la mayoría
 // de los clientes, así que se usa una pila de fuentes del sistema parecida.
 
 export type EmailTemplateProps = {

@@ -14,7 +14,7 @@ export async function cancelAppointment(appointmentId: string) {
       data: { status: "CANCELLED", reservedUntil: null },
     }),
     // Los cobros pendientes ya no se van a hacer. Los pagos aprobados de Mercado Pago quedan como
-    // están: la app no hace reembolsos (sección 7.8).
+    // están: la app no hace reembolsos (D005).
     prisma.payment.updateMany({
       where: { appointmentId, status: { in: ["PENDING", "IN_PROCESS"] } },
       data: { status: "CANCELLED" },

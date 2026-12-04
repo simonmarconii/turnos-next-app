@@ -1,6 +1,6 @@
 @import "tailwindcss";
 
-/* Paleta de la sección 7.1 de docs/documentacion_proyecto.md. Por ahora solo modo claro. */
+/* Paleta de la identidad visual (D018 en docs/DECISIONES.md). Por ahora solo modo claro (D020). */
 @theme {
   --color-background: #f4ebdf; /* Crema cálido: fondo general */
   --color-surface: #ffffff; /* Tarjetas, formularios, modales */
@@ -19,7 +19,7 @@
   --ease-out-strong: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-in-out-strong: cubic-bezier(0.77, 0, 0.175, 1);
 
-  /* Sombras suaves en capas: nada de sombras fuertes (sección 7.1) */
+  /* Sombras suaves en capas: nada de sombras fuertes (D018) */
   --shadow-soft: 0 1px 2px rgb(47 42 38 / 0.04), 0 4px 16px -4px rgb(47 42 38 / 0.08);
   --shadow-lifted: 0 2px 4px rgb(47 42 38 / 0.05), 0 12px 32px -8px rgb(47 42 38 / 0.16);
 

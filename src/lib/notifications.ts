@@ -9,7 +9,7 @@ import { formatPrice } from "@/lib/format";
 import { sendEmail } from "@/lib/email";
 import EmailTemplate, { type EmailTemplateProps } from "@/components/email-template";
 
-// Emails de turnos (sección 5 de la doc). Quién recibe qué:
+// Emails de turnos (D017 en docs/DECISIONES.md). Quién recibe qué:
 //
 // | Evento                               | Cliente | Admins |
 // | Reserva confirmada                   |   sí    |   sí   |  en el local: al reservar; Mercado Pago: al acreditarse

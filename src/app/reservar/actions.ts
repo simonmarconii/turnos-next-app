@@ -72,7 +72,7 @@ const SLOT_TAKEN: BookingError = {
   message: "Ese horario se acaba de ocupar. Elegí otro, por favor.",
 };
 
-// Busca o crea el usuario para el que se hace la reserva (shadow account, sección 3.2)
+// Busca o crea el usuario para el que se hace la reserva (shadow account, D006)
 async function resolveUser(
   identity: BookingIdentity | undefined,
 ): Promise<{ user: User } | { error: BookingError }> {
@@ -115,7 +115,7 @@ async function resolveUser(
   return { user };
 }
 
-// Shadow account en Clerk (sección 3.2): sin esto, quien reservó como invitado no puede iniciar
+// Shadow account en Clerk (D006): sin esto, quien reservó como invitado no puede iniciar
 // sesión porque Clerk no conoce su email. El email se crea como "reserved": no está verificado,
 // pero sirve para iniciar sesión (Clerk pide el código que manda al email) y nadie más puede
 // registrarlo. No bloquea la reserva: si falla, la persona igual puede registrarse con ese email.
@@ -202,7 +202,7 @@ async function reserveAppointment({
   });
 }
 
-// Reserva con pago en el local: turno en PENDING + Payment IN_STORE (sección 3.1, paso 4)
+// Reserva con pago en el local: turno en PENDING + Payment IN_STORE (D016)
 export async function createInStoreBookingAction(input: BookingInput): Promise<BookingResult> {
   const prepared = await prepareBooking(input);
   if ("error" in prepared) return prepared.error;
@@ -232,7 +232,7 @@ function toMercadoPagoDate(date: Date) {
   return date.toISOString().replace("Z", "+00:00");
 }
 
-// Reserva con pago online (sección 4.2): turno en PENDING_PAYMENT que retiene el horario
+// Reserva con pago online (D010): turno en PENDING_PAYMENT que retiene el horario
 // `paymentHoldMinutes`, Payment MERCADO_PAGO y la preferencia de Checkout Pro. Devuelve la URL de
 // checkout a la que hay que redirigir al cliente. El turno se confirma recién en el webhook.
 export async function createCheckout(input: BookingInput): Promise<CheckoutResult> {
@@ -250,7 +250,7 @@ export async function createCheckout(input: BookingInput): Promise<CheckoutResul
   if ("error" in prepared) return prepared.error;
   const { service, user, start } = prepared;
 
-  // reservedUntil y Payment.expiresAt coinciden (sección 4.3)
+  // reservedUntil y Payment.expiresAt coinciden (D011)
   const reservedUntil = new Date(Date.now() + bookingConfig.paymentHoldMinutes * 60_000);
 
   const appointment = await reserveAppointment({
@@ -264,7 +264,7 @@ export async function createCheckout(input: BookingInput): Promise<CheckoutResul
   if (!appointment) return SLOT_TAKEN;
   const payment = appointment.payments[0];
 
-  // La llamada a Mercado Pago queda fuera de la transacción (sección 4.2)
+  // La llamada a Mercado Pago queda fuera de la transacción (D010)
   let initPoint: string;
   try {
     // Mercado Pago rechaza auto_return y notification_url que no sean públicos (ej. localhost):
@@ -288,14 +288,14 @@ export async function createCheckout(input: BookingInput): Promise<CheckoutResul
           name: user.firstName || undefined,
           surname: user.lastName || undefined,
         },
-        // El webhook ubica el Payment con este id (sección 4.1)
+        // El webhook ubica el Payment con este id (D010)
         external_reference: payment.id,
         metadata: { appointment_id: appointment.id },
         // Vence junto con la retención del horario: después no se puede pagar
         expires: true,
         expiration_date_from: toMercadoPagoDate(new Date()),
         expiration_date_to: toMercadoPagoDate(reservedUntil),
-        // La vuelta solo muestra un mensaje; la fuente de verdad es el webhook (sección 4.4)
+        // La vuelta solo muestra un mensaje; la fuente de verdad es el webhook (D013)
         back_urls: { success: returnUrl, pending: returnUrl, failure: returnUrl },
         ...(isPublicUrl && {
           auto_return: "approved",

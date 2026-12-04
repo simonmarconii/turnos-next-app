@@ -8,13 +8,13 @@ import mercadoPagoClient from "@/lib/mercadopago";
 import { isSlotAvailable, lockSchedule } from "@/lib/availability";
 import { notifyBooked, notifyPaidWithoutSlot } from "@/lib/notifications";
 
-// Sincroniza un pago de Mercado Pago con la base (secciones 4.5 y 4.6 de la doc). La usan el
+// Sincroniza un pago de Mercado Pago con la base (D013–D015 en docs/DECISIONES.md). La usan el
 // webhook y la página de vuelta del checkout (/reservar/pago), así las dos aplican la misma
 // lógica. Siempre consulta el pago a la API: nunca confía en datos que vengan del request.
 
 const paymentClient = new MercadoPagoPayment(mercadoPagoClient);
 
-// Tabla 4.6 de la doc: estado de Mercado Pago → estado simplificado del Payment
+// Mapeo de docs/MAPA.md: estado de Mercado Pago → estado simplificado del Payment
 const STATUS_MAP: Record<string, PaymentStatus> = {
   pending: "PENDING",
   authorized: "PENDING",
@@ -49,7 +49,7 @@ export async function syncMercadoPagoPayment(mpPaymentId: string): Promise<SyncO
     throw error;
   }
 
-  // external_reference es el id del Payment (sección 4.1). Si no es un uuid, no es de esta app.
+  // external_reference es el id del Payment (D010). Si no es un uuid, no es de esta app.
   const paymentId = z.uuid().safeParse(mpPayment.external_reference);
   if (!paymentId.success) return { status: "IGNORED", note: "Pago sin external_reference de la app" };
 
@@ -123,7 +123,7 @@ export async function syncMercadoPagoPayment(mpPaymentId: string): Promise<SyncO
     if (status === "PAID") {
       if (appointment.status !== "PENDING_PAYMENT" && appointment.status !== "EXPIRED") {
         // Ya confirmado, reprogramado o realizado: nada que hacer. Cancelado: la plata se devuelve
-        // por fuera de la app (sección 7.8).
+        // por fuera de la app (D005).
         return appointment.status === "CANCELLED"
           ? { status: "PROCESSED", note: "Pago aprobado para un turno cancelado: revisar devolución" }
           : { status: "PROCESSED" };
