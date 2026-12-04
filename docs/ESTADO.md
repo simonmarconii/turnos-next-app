@@ -94,9 +94,8 @@ iniciar sesión, los otros eventos de Clerk y algunos bugs y ajustes de UI (ver 
 - **Clerk:**
   - Activar "Email verification code" como forma de inicio de sesión.
   - Webhook: en el Dashboard (Configure → Webhooks) un endpoint a `https://<dominio>/api/webhooks/clerk`
-    suscripto a `user.created`; su "Signing Secret" va en `CLERK_WEBHOOK_SIGNING_SECRET`. Development
-    ya está configurado (con túnel); **falta el endpoint de Production** (otro secreto, cargarlo en el
-    hosting).
+    suscripto a `user.created`; su "Signing Secret" va en `CLERK_WEBHOOK_SIGNING_SECRET`. Configurado
+    en Development (con túnel) y en Production (secreto cargado en Vercel).
 - **Mercado Pago:** `MERCADO_PAGO_WEBHOOK_SECRET` y webhook apuntando a `/api/webhooks/mercadopago`.
 - **`APP_URL` https:** sin https MP no recibe `notification_url` ni `auto_return` (en local la
   confirmación llega por la sincronización de `/reservar/pago`).

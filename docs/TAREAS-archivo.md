@@ -42,3 +42,17 @@ Formato: el mismo que en `TAREAS.md`, con estado `confirmada` y además:
 - **Sesiones:** 2026-12-04
 - **Confirmada:** 2026-12-04
 - **Commits:** 2176460
+
+## T003 — Webhook de Clerk `user.created`
+- **Estado:** confirmada
+- **Depende de:** —
+- **Descripción:** ruta `POST /api/webhooks/clerk` que verifique la firma (svix), registre el evento
+  en `WebhookEvent` (provider `CLERK`, `externalId` = `svix-id`) y vincule el `clerkId` al `User` por
+  email verificado. Hoy la vinculación solo ocurre en `getCurrentUser` (D007).
+- **Criterios de aceptación:**
+  - [x] Firma inválida → 401; evento repetido → 200 sin reprocesar.
+  - [x] `user.created` con email verificado existente vincula el `clerkId`; si no existe, crea el `User`.
+  - [x] Nueva variable de entorno documentada en MAPA.md.
+- **Sesiones:** 2026-12-04
+- **Confirmada:** 2026-12-04
+- **Commits:** 5487a74
