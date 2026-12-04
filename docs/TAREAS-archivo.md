@@ -13,4 +13,18 @@ Formato: el mismo que en `TAREAS.md`, con estado `confirmada` y además:
 
 ---
 
-<!-- Todavía no hay tareas confirmadas. -->
+## T001 — Reestructurar la documentación y el flujo de trabajo
+- **Estado:** confirmada
+- **Depende de:** —
+- **Descripción:** reemplazar `docs/documentacion_proyecto.md` por docs vivos (TAREAS, TAREAS-archivo,
+  ESTADO, MAPA, DECISIONES, sesiones), ajustar las skills `/inicio`, `/cierre` y `/confirmar`, crear
+  los agentes `ui-ux` y `tester` y reescribir `CLAUDE.md`.
+- **Criterios de aceptación:**
+  - [x] Los seis documentos existen con su formato y contenido inicial migrado de la spec y del código.
+  - [x] Las skills usan los estados pendiente/hecha/confirmada y sesiones `docs/sesiones/AAAA-MM-DD.md`.
+  - [x] Existen `.claude/agents/ui-ux.md` y `.claude/agents/tester.md`.
+  - [x] `CLAUDE.md` describe proyecto, stack, comandos, docs y flujo de trabajo.
+  - [x] `docs/documentacion_proyecto.md` eliminado y sin referencias en el código.
+- **Sesiones:** 2026-12-04
+- **Confirmada:** 2026-12-04
+- **Commits:** 2176460
