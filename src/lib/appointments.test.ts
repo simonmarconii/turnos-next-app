@@ -6,6 +6,7 @@ import {
   canReschedule,
   effectiveStatus,
   isActiveStatus,
+  isHoldExpired,
   isWithinChangeLimit,
   paymentLabel,
 } from "@/lib/appointments";
@@ -22,6 +23,24 @@ describe("isWithinChangeLimit (24 hs)", () => {
   it("no permite cambios con menos de 24 hs", () => {
     expect(isWithinChangeLimit(hours(23.9), now)).toBe(false);
     expect(isWithinChangeLimit(hours(-1), now)).toBe(false);
+  });
+});
+
+describe("isHoldExpired", () => {
+  it("vence un PENDING_PAYMENT con la reserva vencida, justo en el límite o sin vencimiento", () => {
+    expect(isHoldExpired({ status: "PENDING_PAYMENT", reservedUntil: hours(-0.1) }, now)).toBe(true);
+    expect(isHoldExpired({ status: "PENDING_PAYMENT", reservedUntil: now }, now)).toBe(true);
+    expect(isHoldExpired({ status: "PENDING_PAYMENT", reservedUntil: null }, now)).toBe(true);
+  });
+
+  it("no vence un PENDING_PAYMENT con la reserva vigente", () => {
+    expect(isHoldExpired({ status: "PENDING_PAYMENT", reservedUntil: hours(0.1) }, now)).toBe(false);
+  });
+
+  it("no aplica a otros estados aunque tengan una fecha vieja", () => {
+    for (const status of ["PENDING", "CONFIRMED", "CANCELLED", "EXPIRED"] as const) {
+      expect(isHoldExpired({ status, reservedUntil: hours(-1) }, now)).toBe(false);
+    }
   });
 });
 

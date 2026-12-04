@@ -1,14 +1,15 @@
 # Estado del proyecto
 
 > Foto del presente, sin historial. Se reescribe entera en cada `/cierre`.
-> Última actualización: 2026-12-04 (T003).
+> Última actualización: 2026-12-04 (T005).
 
 ## Resumen
 La web de reservas de **Pedicuría Virginia** está funcional de punta a punta: reserva con o sin
-cuenta, pago en el local o con Mercado Pago Checkout Pro, webhooks de pagos y de Clerk, emails,
-panel de administración y "Mis turnos". Lo pendiente son flecos de pagos (vencimientos persistidos,
-pago fuera de término, reembolsos/contracargos), el motivo al reprogramar, el destino después de
-iniciar sesión, los otros eventos de Clerk y algunos bugs y ajustes de UI (ver `TAREAS.md`).
+cuenta, pago en el local o con Mercado Pago Checkout Pro, webhooks de pagos y de Clerk, vencimiento
+persistido de las reservas de MP, emails, panel de administración y "Mis turnos". Lo pendiente son
+flecos de pagos (pago fuera de término, reembolsos/contracargos, pagos diferidos de MP), el motivo al
+reprogramar, el destino después de iniciar sesión, los otros eventos de Clerk y algunos bugs y
+ajustes de UI (ver `TAREAS.md`).
 
 ## Qué funciona hoy
 
@@ -30,8 +31,13 @@ iniciar sesión, los otros eventos de Clerk y algunos bugs y ajustes de UI (ver 
 - `/reservar/pago`: muestra el estado real y sincroniza si el webhook no llegó. Variantes: confirmado,
   confirmando (refresco cada 3 s, 30 s), en proceso, rechazado con reserva vigente (reintentar / otro
   medio, que cancela la reserva), vencido, pagado sin horario.
-- Vencimiento de reservas: **solo en lectura** (D012). El registro queda `PENDING_PAYMENT` en la base
-  salvo que llegue un webhook `cancelled` (T005).
+- **Vencimiento persistido (D026):** un `PENDING_PAYMENT` vencido pasa a `EXPIRED` y su `Payment` MP
+  `PENDING` a `CANCELLED` (`IN_PROCESS` y `REJECTED` no se tocan). Se barre al reservar, al cargar
+  `/admin`, `/dashboard` y `/reservar/pago`, y con un cron diario de Vercel
+  (`/api/cron/expire-reservations`, 06:00 AR). `effectiveStatus` sigue cubriendo el rato entre
+  barridos. El filtro "Vencidos" del admin ya incluye los vencidos recientes.
+- Limitación (T016): los pagos diferidos de MP (efectivo/ticket, `pending`) se cancelan igual al
+  vencer la reserva; si se pagan, D015 los resuelve, pero la página de retorno puede decir "venció".
 - Pago aprobado fuera de término: confirma si hay lugar; si no, `EXPIRED` + email a admins. Sin email
   al cliente ni reembolso (T006).
 - Reembolsos y contracargos se guardan (`refundedAmount`, `CHARGED_BACK`) pero no se muestran bien:
@@ -42,8 +48,7 @@ iniciar sesión, los otros eventos de Clerk y algunos bugs y ajustes de UI (ver 
   `after()`. Para MP se crea al iniciar el checkout.
 - Webhook `POST /api/webhooks/clerk` (D025): firma svix, idempotencia con `WebhookEvent` (`svix-id`),
   `user.created` con email primario verificado vincula el `clerkId` al `User` existente o lo crea.
-  Sin email verificado (shadow accounts) u otros eventos → `IGNORED`. Probado con un registro real
-  vía túnel y con requests firmadas.
+  Sin email verificado (shadow accounts) u otros eventos → `IGNORED`.
 - `getCurrentUser` sigue vinculando por email verificado como respaldo (D007); ambos caminos usan
   `linkClerkUser`.
 - `user.updated` / `user.deleted` no se procesan (T014).
@@ -76,19 +81,23 @@ iniciar sesión, los otros eventos de Clerk y algunos bugs y ajustes de UI (ver 
 - Identidad visual según D018–D021; solo modo claro.
 
 ## Tests y calidad
-- Vitest: 28 tests de lógica pura (`dates`, `appointments`, `clerk-webhook`) pasando.
+- Vitest: 31 tests de lógica pura (`dates`, `appointments`, `clerk-webhook`) pasando.
 - `npm run lint`: 0 errores, 1 warning existente (`highlights` sin usar en `src/app/page.tsx`).
 - `npm run build`: compila y pasa el type-check, pero la CLI de Next 16.4.2 a veces corta con
   `SecurityFatalError` (aviso de vulnerabilidad); reintentar termina con código 0 (T013).
-- No hay tests de integración/E2E (T012). Sin probar en el webhook de Clerk: falta de secreto → 500 y
-  error de procesamiento → `FAILED` + 500.
+- No hay tests de integración/E2E (T012). Sin probar en ejecución: el barrido de D026 al reservar y
+  en `/admin`/`/dashboard` (sí probado con el cron y `/reservar/pago`), el pago aprobado tardío sobre
+  un turno ya barrido (verificado por código), y en el webhook de Clerk la falta de secreto → 500 y
+  el error de procesamiento → `FAILED` + 500.
 
 ## Deuda técnica
 - Libs de Supabase (`src/lib/supabase/*`) y dependencia sin uso; `formatEmailDateTime` sin uso; SVGs
-  de create-next-app en `public/`; README por defecto; sin `.env.example`; TODO viejo en
+  de create-next-app en `public/`; `README.md` vacío; sin `.env.example`; TODO viejo en
   `src/config/site.ts` (T010).
 - `mercadopago.ts`, `resend.ts` y `email.ts` no importan `server-only`.
 - El handle de Instagram en `site.ts` podría ser un valor de ejemplo: confirmar con el dueño.
+- Cada carga de `/admin`, `/dashboard` y `/reservar/pago` toma el advisory lock global para el
+  barrido (D026); aceptable con el volumen actual.
 
 ## Config externa necesaria
 - **Clerk:**
@@ -97,6 +106,9 @@ iniciar sesión, los otros eventos de Clerk y algunos bugs y ajustes de UI (ver 
     suscripto a `user.created`; su "Signing Secret" va en `CLERK_WEBHOOK_SIGNING_SECRET`. Configurado
     en Development (con túnel) y en Production (secreto cargado en Vercel).
 - **Mercado Pago:** `MERCADO_PAGO_WEBHOOK_SECRET` y webhook apuntando a `/api/webhooks/mercadopago`.
+- **Vercel cron:** `CRON_SECRET` (string aleatorio) en las variables del proyecto (Production) y
+  redeploy; después aparece en Settings → Cron Jobs. Sin la variable el cron responde 500 (el barrido
+  lazy funciona igual). En local está en `.env.local`.
 - **`APP_URL` https:** sin https MP no recibe `notification_url` ni `auto_return` (en local la
   confirmación llega por la sincronización de `/reservar/pago`).
 - **Resend:** dominio verificado para `EMAIL_FROM`.

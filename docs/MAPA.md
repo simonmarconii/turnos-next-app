@@ -15,6 +15,7 @@ mapa en `/cierre`).
 | `next.config.ts` | `cacheComponents: true`, `partialPrefetching: true`, `turbopack.root`, regla de Tailwind para `*.css` |
 | `prisma7.config.ts` | Config de la CLI de Prisma: carga `.env.local`, usa `DIRECT_URL`, seed con `tsx prisma/seed.ts` |
 | `vitest.config.mts` | Tests: entorno node, `src/**/*.test.ts`, alias `@` y stub de `server-only` (`test/server-only-stub.ts`) |
+| `vercel.json` | Cron de Vercel: `GET /api/cron/expire-reservations` todos los días a las 09:00 UTC (06:00 AR), ver D026 |
 | `eslint.config.mjs` | Flat config de `eslint-config-next`; ignora `src/generated/**` |
 | `tsconfig.json` | Estricto, alias `@/*` → `./src/*` |
 | `supabase/` | Config local de la CLI de Supabase (`config.toml`) |
@@ -42,7 +43,7 @@ npm run db:studio    # Prisma Studio
 
 La autenticación se decide en `src/proxy.ts` (reemplazo de `middleware` en Next 16) con
 `clerkMiddleware`. **Públicas:** `/`, `/sign-in(.*)`, `/sign-up(.*)`, `/reservar(.*)`,
-`/api/webhooks(.*)`. Todo lo demás llama a `auth.protect()`. Una ruta pública nueva se agrega a
+`/api/webhooks(.*)`, `/api/cron(.*)`. Todo lo demás llama a `auth.protect()`. Una ruta pública nueva se agrega a
 `isPublicRoute`.
 
 | Ruta | Archivos | Acceso | Qué hace |
@@ -56,6 +57,7 @@ La autenticación se decide en `src/proxy.ts` (reemplazo de `middleware` en Next
 | `/sign-in`, `/sign-up` | `[[...sign-in]]/page.tsx`, `[[...sign-up]]/page.tsx` | Pública | Componentes de Clerk |
 | `POST /api/webhooks/mercadopago` | `api/webhooks/mercadopago/route.ts` | Pública (firma MP) | Webhook de pagos |
 | `POST /api/webhooks/clerk` | `api/webhooks/clerk/route.ts` | Pública (firma svix) | Webhook de Clerk: `user.created` vincula/crea el `User` por email verificado (D025); otros eventos `IGNORED` |
+| `GET /api/cron/expire-reservations` | `api/cron/expire-reservations/route.ts` | Pública (`Authorization: Bearer ${CRON_SECRET}`) | Barrido diario de reservas de MP vencidas (D026). Sin secreto → 500, token inválido → 401, OK → `{expired: n}` |
 
 ### Server Actions
 Viven en un `actions.ts` con `"use server"` junto a cada ruta. Validan cada argumento (typeof/regex o
@@ -65,7 +67,7 @@ Después de mutar llaman a `revalidatePath` y mandan emails en `after()`.
 
 - `reservar/actions.ts`: `getAvailabilityAction`, `createInStoreBookingAction`, `createCheckout`.
   Internos: `resolveUser` (upsert del shadow user), `ensureClerkAccount`, `prepareBooking`,
-  `reserveAppointment` (transacción + `lockSchedule` + `isSlotAvailable`).
+  `reserveAppointment` (transacción + `lockSchedule` + `expireStaleReservations` + `isSlotAvailable`).
 - `reservar/pago/actions.ts`: `releasePendingPaymentAction` ("Elegir otro medio de pago").
 - `dashboard/actions.ts`: `cancelAppointmentAction`, `getRescheduleAvailabilityAction`,
   `rescheduleAppointmentAction` (dueño + regla de 24 hs).
@@ -84,7 +86,8 @@ Después de mutar llaman a `revalidatePath` y mandan emails en `after()`.
 | `clerk-webhook.ts` | Lógica pura del webhook de Clerk: `verifiedPrimaryEmail(userJSON)` (email primario verificado en minúsculas, o null) |
 | `availability.ts` | `getAvailability(db, duración, {range?, excludeAppointmentId?})`, `isSlotAvailable`, `lockSchedule(tx)` (advisory lock), `bookingWindow`, `OCCUPYING_STATUSES` |
 | `appointment-mutations.ts` | `cancelAppointment`, `rescheduleAppointment` (mantiene la duración reservada), `bookedDurationMinutes`, `parseStart` |
-| `appointments.ts` | Reglas puras compartidas cliente/servidor: `canCancel`, `canReschedule`, `canComplete`, `canRegisterPayment`, `isActiveStatus`, `isWithinChangeLimit`, `paymentLabel`, `effectiveStatus` |
+| `appointments.ts` | Reglas puras compartidas cliente/servidor: `canCancel`, `canReschedule`, `canComplete`, `canRegisterPayment`, `isActiveStatus`, `isWithinChangeLimit`, `paymentLabel`, `isHoldExpired`, `effectiveStatus` |
+| `reservation-expiry.ts` | Vencimiento persistido (D026): `expireStaleReservations(tx, now?)` (requiere `lockSchedule` ya tomado; `PENDING_PAYMENT` vencido → `EXPIRED`, `Payment` MP `PENDING` → `CANCELLED`) y `expireStaleReservationsNow()` (`connection()` + transacción con lock; loguea y devuelve null si falla). Lo usan `reserveAppointment`, `/admin`, `/dashboard`, `/reservar/pago` y el cron |
 | `dates.ts` | Fechas en la zona del local: `DateKey` ("YYYY-MM-DD"), `dateKeyInZone`, `zonedTime(key, minutos)` (hora local → UTC), `addDays`, `addMonths`, `formatTime`, `formatLongDate`, `formatDay`, `formatMonth`, `formatDateBadge` |
 | `format.ts` | `formatPrice` (ARS, es-AR) |
 | `mercadopago.ts` | Cliente del SDK de MP |
@@ -141,7 +144,7 @@ Fuente de verdad: el schema. Migraciones en `prisma/migrations` (init + RLS acti
 | `RESCHEDULED` | Sí (en su nueva fecha) | Admin o cliente reprograma |
 | `COMPLETED` | Sí | Admin marca realizado |
 | `CANCELLED` | No | Admin o cliente cancela |
-| `EXPIRED` | No | Venció `reservedUntil` sin pago (en lectura vía `effectiveStatus`, ver D012) |
+| `EXPIRED` | No | Venció `reservedUntil` sin pago: lo persiste el barrido de D026 (o un webhook `cancelled` / pago tardío sin horario); entre barridos `effectiveStatus` ya lo muestra así |
 
 ### Mapeo Mercado Pago → `Payment.status` (`STATUS_MAP` en `mercadopago-payments.ts`)
 
@@ -171,6 +174,10 @@ Pagos `IN_STORE`: solo `PENDING` y `PAID`.
   `slotIntervalMinutes` dentro de `openingHours` y descarta los que se solapan con turnos ocupando,
   `PENDING_PAYMENT` vigentes y `BlockedSchedule`. Toda escritura que tome horario hace
   `lockSchedule(tx)` + `isSlotAvailable(...)` dentro de la transacción.
+- **Cache Components y transacciones:** una transacción interactiva de Prisma
+  (`prisma.$transaction(async tx => …)`) usa `crypto.randomUUID()`; si corre en el render de una
+  página tiene que ir después de `await connection()` (de `next/server`) o Next la marca como error
+  de prerender.
 - **Emails:** siempre `after(() => notifyX(...))`; la acción no espera ni falla por el email.
 - **Webhooks:** verificar la firma (401 si es inválida), registrar en `WebhookEvent` para
   idempotencia (si ya está `PROCESSED`/`IGNORED` → 200 sin reprocesar), responder 500 si falla el
@@ -187,7 +194,8 @@ Pagos `IN_STORE`: solo `PENDING` y `PAID`.
 mande webhooks) · `EMAIL_FROM` · `RESEND_API_KEY` · `MERCADO_PAGO_ACCESS_TOKEN` ·
 `MERCADO_PAGO_WEBHOOK_SECRET` · `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` · `CLERK_SECRET_KEY` ·
 `CLERK_WEBHOOK_SIGNING_SECRET` (signing secret `whsec_…` del endpoint del webhook en el Dashboard de
-Clerk; uno distinto por instancia Development/Production) ·
+Clerk; uno distinto por instancia Development/Production) · `CRON_SECRET` (string aleatorio propio;
+Vercel lo manda como `Authorization: Bearer` al cron de `vercel.json`) ·
 `NEXT_PUBLIC_CLERK_SIGN_IN_URL` / `_SIGN_UP_URL` / `_FALLBACK_REDIRECT_URL` · (sin uso:
 `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `MERCADO_PAGO_PUBLIC_KEY`).
 

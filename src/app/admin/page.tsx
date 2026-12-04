@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import type { AppointmentStatus, Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/auth";
+import { expireStaleReservationsNow } from "@/lib/reservation-expiry";
 import {
   canCancel,
   canComplete,
@@ -109,6 +110,8 @@ function blockLabel(start: Date, end: Date): string {
 async function AdminContent({ searchParams }: { searchParams: PageProps<"/admin">["searchParams"] }) {
   await requireAdmin();
   const filters = parseFilters(await searchParams);
+  // Persiste los vencimientos antes de listar, así el filtro "Vencidos" los incluye (D026)
+  await expireStaleReservationsNow();
   const now = new Date();
 
   // Por defecto (y con rango de fechas) en orden cronológico; si no, lo más reciente primero

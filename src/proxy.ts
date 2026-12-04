@@ -7,6 +7,7 @@ const isPublicRoute = createRouteMatcher([
   "/sign-up(.*)",
   "/reservar(.*)", // Wizard de reserva: se puede reservar como invitado
   "/api/webhooks(.*)", // Mercado Pago y Clerk: se autentican con su firma, no con sesión
+  "/api/cron(.*)", // Cron de Vercel: se autentica con CRON_SECRET
 ]);
 
 export default clerkMiddleware(async (auth, req) => {

@@ -129,13 +129,34 @@ Reglas:
 - **Alternativas descartadas:** 30 min; sin retención (el horario se podía perder mientras se pagaba).
 - **Fecha:** 2026-12-04
 
-### D012 — Vencimiento "lazy" en lectura (por ahora)
+### D012 — Vencimiento "lazy" en lectura (por ahora) (reemplazada por D026)
 - **Decisión:** un `PENDING_PAYMENT` con `reservedUntil` vencido se considera libre en la
   disponibilidad y se muestra como `EXPIRED` (`effectiveStatus`), aunque el registro no se actualice.
   El registro solo pasa a `EXPIRED` cuando llega del webhook un `cancelled` o un pago tardío sin
   horario. Persistir el vencimiento queda en T005.
 - **Motivo:** no requiere cron y el comportamiento visible es correcto.
 - **Alternativas descartadas (por ahora):** cron de Vercel; actualización lazy con escritura.
+- **Fecha:** 2026-12-04
+
+### D026 — Vencimiento persistido: barrido lazy + cron diario (reemplaza a D012)
+- **Decisión:** un `PENDING_PAYMENT` con `reservedUntil` vencido (o null) pasa a `EXPIRED` en la base,
+  con `reservedUntil: null`, y su `Payment` de Mercado Pago en `PENDING` pasa a `CANCELLED`. Los
+  `Payment` `IN_PROCESS` (todavía se pueden acreditar) y `REJECTED` no se tocan. El barrido
+  (`src/lib/reservation-expiry.ts`) corre siempre con `lockSchedule`, para no competir con la
+  confirmación de un pago tardío: dentro de la transacción de cada reserva nueva, al cargar `/admin`,
+  `/dashboard` y `/reservar/pago`, y en un cron diario de Vercel de respaldo
+  (`GET /api/cron/expire-reservations`, `vercel.json`, protegido con `CRON_SECRET`). `effectiveStatus`
+  y el filtro de `reservedUntil` en la disponibilidad se mantienen como red de seguridad entre
+  barridos. Un pago aprobado tardío sigue como en D015 (la sincronización acepta turnos `EXPIRED` y
+  pasa el `Payment` de `CANCELLED` a `PAID`). Limitaciones conocidas: los pagos diferidos de MP
+  (efectivo/ticket, `pending`) se cancelan igual al vencer (T016), y cada carga de esas páginas toma
+  el lock global (aceptable con el volumen de un local).
+- **Motivo:** que la base refleje el estado real (filtro "Vencidos" del admin, consultas, reportes)
+  sin depender de que llegue un webhook `cancelled`. El plan Hobby de Vercel solo permite crons
+  diarios, así que el barrido lazy cubre lo inmediato y el cron limpia lo que nadie miró.
+- **Alternativas descartadas:** solo cron (diario en Hobby: el registro quedaría desactualizado
+  casi un día); cron cada pocos minutos (requiere Vercel Pro o un servicio externo); solo lazy (filas
+  vencidas sin tocar si nadie entra a la app).
 - **Fecha:** 2026-12-04
 
 ### D013 — El webhook es la fuente de verdad; la `back_url` solo informa (y sincroniza)

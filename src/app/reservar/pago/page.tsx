@@ -18,6 +18,7 @@ import { effectiveStatus } from "@/lib/appointments";
 import { formatLongDate, formatTime } from "@/lib/dates";
 import { formatPrice } from "@/lib/format";
 import { notifySyncOutcome, syncMercadoPagoPayment } from "@/lib/mercadopago-payments";
+import { expireStaleReservationsNow } from "@/lib/reservation-expiry";
 import { BookingSummary } from "@/components/booking-summary";
 import { buttonPrimary, buttonSecondary } from "@/components/ui";
 import { releasePendingPaymentAction } from "./actions";
@@ -91,6 +92,9 @@ async function PaymentResult({ searchParams }: { searchParams: Promise<SearchPar
   const mpPaymentId = single(params.payment_id) ?? single(params.collection_id);
   const urlStatus = single(params.status) ?? single(params.collection_status);
 
+  // Antes de leer el pago: si la reserva venció queda persistida (D026). Un pago aprobado tardío
+  // se resuelve igual en la sincronización de abajo (D015).
+  if (reference.success) await expireStaleReservationsNow();
   let payment = reference.success ? await loadPayment(reference.data) : null;
 
   // Verificación directa: si el webhook todavía no llegó (o no puede llegar, como en localhost),

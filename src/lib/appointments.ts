@@ -66,17 +66,19 @@ export function paymentLabel(payments: { method: PaymentMethod; status: PaymentS
   return payment.status === "PAID" ? "Pagado con Mercado Pago" : "Mercado Pago (pendiente)";
 }
 
-// Un turno esperando pago cuya reserva venció ya está vencido aunque el registro todavía no se
-// haya actualizado (D012)
-export function effectiveStatus(
-  appointment: { status: AppointmentStatus; reservedUntil: Date | null },
-  now = new Date(),
-): AppointmentStatus {
-  if (
+type HoldInfo = { status: AppointmentStatus; reservedUntil: Date | null };
+
+// Turno esperando pago cuya reserva (D011) ya venció o no tiene vencimiento. Misma condición que
+// barre `expireStaleReservations` (src/lib/reservation-expiry.ts) para persistirlo (D026).
+export function isHoldExpired(appointment: HoldInfo, now = new Date()) {
+  return (
     appointment.status === "PENDING_PAYMENT" &&
     (!appointment.reservedUntil || appointment.reservedUntil <= now)
-  ) {
-    return "EXPIRED";
-  }
-  return appointment.status;
+  );
+}
+
+// Un turno con la reserva vencida ya está vencido aunque el barrido todavía no haya actualizado el
+// registro (D026): red de seguridad entre barridos
+export function effectiveStatus(appointment: HoldInfo, now = new Date()): AppointmentStatus {
+  return isHoldExpired(appointment, now) ? "EXPIRED" : appointment.status;
 }

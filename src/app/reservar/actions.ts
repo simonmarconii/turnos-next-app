@@ -9,6 +9,7 @@ import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import mercadoPagoClient from "@/lib/mercadopago";
 import { notifyBooked } from "@/lib/notifications";
+import { expireStaleReservations } from "@/lib/reservation-expiry";
 import {
   getAvailability,
   isSlotAvailable,
@@ -183,6 +184,8 @@ async function reserveAppointment({
 }) {
   return prisma.$transaction(async (tx) => {
     await lockSchedule(tx);
+    // Ya con el lock: deja persistidas las reservas vencidas antes de ocupar un horario (D026)
+    await expireStaleReservations(tx);
 
     if (!(await isSlotAvailable(tx, service.duration, start))) return null;
 

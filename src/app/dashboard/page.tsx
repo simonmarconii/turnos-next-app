@@ -4,6 +4,7 @@ import Link from "next/link";
 import { CalendarPlus } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
+import { expireStaleReservationsNow } from "@/lib/reservation-expiry";
 import {
   canCancel,
   canReschedule,
@@ -33,6 +34,7 @@ async function MyAppointments() {
     );
   }
 
+  await expireStaleReservationsNow(); // D026
   const appointments = await prisma.appointment.findMany({
     where: { userId: user.id },
     include: {

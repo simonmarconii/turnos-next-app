@@ -36,16 +36,16 @@ Formato:
 - **Sesiones:** —
 
 ## T005 — Persistir el vencimiento de reservas de Mercado Pago
-- **Estado:** pendiente
+- **Estado:** hecha
 - **Depende de:** —
 - **Descripción:** hoy el vencimiento es solo en lectura (D012). Que un `PENDING_PAYMENT` con
   `reservedUntil` vencido pase a `EXPIRED` en la base y su `Payment` pendiente a `CANCELLED`. Decidir
   mecanismo (cron vs. escritura lazy) y registrarlo en DECISIONES.
 - **Criterios de aceptación:**
-  - [ ] Decisión registrada (reemplaza a D012).
-  - [ ] Después del vencimiento, turno y pago quedan actualizados en la base.
-  - [ ] Un pago aprobado tardío sigue funcionando como en D015.
-- **Sesiones:** —
+  - [x] Decisión registrada (reemplaza a D012).
+  - [x] Después del vencimiento, turno y pago quedan actualizados en la base.
+  - [x] Un pago aprobado tardío sigue funcionando como en D015.
+- **Sesiones:** 2026-12-04
 
 ## T006 — Pago aprobado fuera de término: avisar al cliente y definir reembolso
 - **Estado:** pendiente
@@ -162,4 +162,20 @@ Formato:
   - [ ] Al llegar, el header muestra "Mis turnos", el avatar y, si es ADMIN, "Administración", sin
     refrescar.
   - [ ] Variables de redirección documentadas en MAPA.md y decisión nueva sobre el destino.
+- **Sesiones:** —
+
+## T016 — Pagos `pending` de Mercado Pago (efectivo/ticket) después del vencimiento
+- **Estado:** pendiente
+- **Depende de:** T005
+- **Descripción:** MP informa los pagos en efectivo o con ticket como `pending` (`Payment` `PENDING`),
+  y el barrido de D026 los pasa a `CANCELLED` al vencer la reserva aunque el ticket todavía se pueda
+  pagar. Si se paga, D015 lo resuelve, pero: (a) al volver a `/reservar/pago` con `status=pending` y
+  sin `payment_id` se muestra "venció" en vez de "se está procesando"; (b) una notificación `pending`
+  posterior vuelve a poner el `Payment` en `PENDING` con el turno ya `EXPIRED`. Decidir cómo tratar
+  estos pagos (p. ej. no cancelar un `Payment` con `mpPaymentId`, o limitar los medios de pago
+  diferidos en la preferencia).
+- **Criterios de aceptación:**
+  - [ ] Decisión registrada sobre los pagos diferidos de MP frente al vencimiento.
+  - [ ] `/reservar/pago` muestra un mensaje coherente para un pago `pending` con la reserva vencida.
+  - [ ] Un `Payment` no queda `PENDING` sobre un turno `EXPIRED` sin que el barrido o la sincronización lo resuelvan.
 - **Sesiones:** —
