@@ -258,6 +258,18 @@ Reglas:
 - **Alternativas descartadas:** mostrar el estado técnico.
 - **Fecha:** 2026-12-04
 
+### D028 — Mercado Pago es la opción de pago principal en el wizard
+- **Decisión:** en el paso 4 de `/reservar`, "Pagar ahora con Mercado Pago" va primero y con estilo
+  principal (tarjeta rellena eucalipto, texto blanco); debajo, el aviso "Te reservamos el horario por
+  {`bookingConfig.paymentHoldMinutes`} minutos mientras completás el pago. Si no se completa, el
+  horario se libera." (D011); "Pagar en el local" va segundo con estilo secundario (tarjeta blanca con
+  borde). Ambas opciones siguen disponibles (D016).
+- **Motivo:** el pago online asegura el cobro y confirma el turno; el aviso explica por qué el horario
+  se puede perder si no se termina de pagar.
+- **Alternativas descartadas:** las dos opciones con el mismo peso y el local primero (lo que había);
+  sacar el pago en el local.
+- **Fecha:** 2026-12-05
+
 ## Técnicas
 
 ### D022 — Stack

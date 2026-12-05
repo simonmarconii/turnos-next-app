@@ -26,6 +26,7 @@ import {
   cardInteractive,
   input,
 } from "@/components/ui";
+import { bookingConfig } from "@/config/booking";
 import { formatLongDate, formatTime } from "@/lib/dates";
 import type { Availability } from "@/lib/availability";
 import {
@@ -187,6 +188,12 @@ export function BookingWizard({
             ¡Tu turno está reservado!
           </h2>
           <p className="text-lg text-muted">Pagás en el local el día del turno.</p>
+          {bookedEmail && (
+            <p className="text-lg text-muted">
+              Te enviamos los detalles a{" "}
+              <strong className="break-all text-foreground">{bookedEmail}</strong>.
+            </p>
+          )}
         </div>
         <BookingSummary rows={summaryRows(service, slot)} className="w-full" />
         {!sessionEmail && (
@@ -195,7 +202,7 @@ export function BookingWizard({
             <Link href="/sign-in" className="font-bold text-primary underline underline-offset-4">
               iniciá sesión
             </Link>{" "}
-            con <strong>{bookedEmail}</strong>: te vamos a mandar un código a ese email.
+            con ese email: te vamos a mandar un código.
           </p>
         )}
         <div className="flex w-full flex-col gap-3 sm:flex-row sm:justify-center">
@@ -365,7 +372,30 @@ export function BookingWizard({
 
             <div className="flex flex-col gap-3">
               <h3 className="text-lg font-bold">¿Cómo querés pagar?</h3>
+              {/* Mercado Pago es la opción principal (D028) */}
               <PaymentOption
+                variant="primary"
+                icon={CreditCard}
+                title="Pagar ahora con Mercado Pago"
+                hint="Con tarjeta o dinero en cuenta."
+                pendingLabel="Redirigiendo a Mercado Pago…"
+                pending={pendingChoice === "mercado-pago"}
+                disabled={isBooking}
+                describedBy="payment-hold-hint"
+                onClick={() => confirm("mercado-pago")}
+              />
+              <p
+                id="payment-hold-hint"
+                className="flex items-start gap-2 px-2 text-sm text-muted"
+              >
+                <Clock className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+                <span>
+                  Te reservamos el horario por {bookingConfig.paymentHoldMinutes} minutos mientras
+                  completás el pago. Si no se completa, el horario se libera.
+                </span>
+              </p>
+              <PaymentOption
+                variant="secondary"
                 icon={Store}
                 title="Pagar en el local"
                 hint="Pagás el día del turno. Queda reservado ya mismo."
@@ -373,15 +403,6 @@ export function BookingWizard({
                 pending={pendingChoice === "in-store"}
                 disabled={isBooking}
                 onClick={() => confirm("in-store")}
-              />
-              <PaymentOption
-                icon={CreditCard}
-                title="Pagar ahora con Mercado Pago"
-                hint="Con tarjeta o dinero en cuenta. Te llevamos a Mercado Pago."
-                pendingLabel="Redirigiendo a Mercado Pago…"
-                pending={pendingChoice === "mercado-pago"}
-                disabled={isBooking}
-                onClick={() => confirm("mercado-pago")}
               />
             </div>
           </section>
@@ -469,41 +490,69 @@ function StepIndicator({
   );
 }
 
+const PAYMENT_OPTION_STYLES = {
+  // Rellena en eucalipto: la opción recomendada (D028). Los `!` le ganan al `bg-surface` de
+  // `cardInteractive` (si no, la tarjeta queda blanca con texto blanco)
+  primary: {
+    button:
+      "border-primary bg-primary! text-white hover:bg-primary-hover! hover:border-primary-hover disabled:hover:bg-primary! disabled:hover:border-primary focus-visible:outline-offset-4",
+    pending: "",
+    icon: "bg-white/15 text-white",
+    hint: "text-white/85",
+    arrow: "text-white",
+  },
+  secondary: {
+    button: "border-line/80 hover:border-primary",
+    pending: "border-primary bg-soft",
+    icon: "bg-soft text-primary",
+    hint: "text-muted",
+    arrow: "text-primary",
+  },
+} as const;
+
 function PaymentOption({
+  variant,
   icon: Icon,
   title,
   hint,
   pendingLabel,
   pending,
   disabled,
+  describedBy,
   onClick,
 }: {
+  variant: keyof typeof PAYMENT_OPTION_STYLES;
   icon: LucideIcon;
   title: string;
   hint: string;
   pendingLabel: string;
   pending: boolean;
   disabled: boolean;
+  describedBy?: string;
   onClick: () => void;
 }) {
+  const styles = PAYMENT_OPTION_STYLES[variant];
   return (
     <button
       type="button"
       onClick={onClick}
       disabled={disabled}
       aria-busy={pending}
-      className={`${cardInteractive} flex w-full items-center gap-4 border-line/80 hover:border-primary disabled:cursor-not-allowed disabled:active:scale-100 ${
+      aria-describedby={describedBy}
+      className={`${cardInteractive} flex w-full items-center gap-4 ${styles.button} disabled:cursor-not-allowed disabled:active:scale-100 ${
         disabled && !pending ? "opacity-50" : ""
-      } ${pending ? "border-primary bg-soft" : ""}`}
+      } ${pending ? styles.pending : ""}`}
     >
-      <span className="grid size-14 shrink-0 place-items-center rounded-full bg-soft text-primary">
+      <span
+        className={`grid size-14 shrink-0 place-items-center rounded-full ${styles.icon}`}
+      >
         <Icon className="size-7" strokeWidth={1.75} aria-hidden="true" />
       </span>
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className="text-lg font-bold">{pending ? pendingLabel : title}</span>
-        <span className="text-muted">{hint}</span>
+        <span className={styles.hint}>{hint}</span>
       </span>
-      <ArrowRight className="size-6 shrink-0 text-primary" aria-hidden="true" />
+      <ArrowRight className={`size-6 shrink-0 ${styles.arrow}`} aria-hidden="true" />
     </button>
   );
 }

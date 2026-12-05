@@ -1,7 +1,7 @@
 # Estado del proyecto
 
 > Foto del presente, sin historial. Se reescribe entera en cada `/cierre`.
-> Última actualización: 2026-12-05 (T004).
+> Última actualización: 2026-12-05 (T009).
 
 ## Resumen
 La web de reservas de **Pedicuría Virginia** está funcional de punta a punta: reserva con o sin
@@ -9,7 +9,8 @@ cuenta, pago en el local o con Mercado Pago Checkout Pro, webhooks de pagos y de
 persistido de las reservas de MP, emails (con motivo opcional al reprogramar), panel de administración
 y "Mis turnos". Lo pendiente son flecos de pagos (pago fuera de término, reembolsos/contracargos, pagos
 diferidos de MP), el destino después de iniciar sesión, los otros eventos de Clerk y algunos bugs y
-ajustes de UI (ver `TAREAS.md`).
+ajustes de UI, un modo de emails para desarrollo (T018) y un error de prerender en `/` (T019) (ver
+`TAREAS.md`).
 
 ## Qué funciona hoy
 
@@ -22,8 +23,10 @@ ajustes de UI (ver `TAREAS.md`).
 - Pago en el local: turno `PENDING` + `Payment` IN_STORE pendiente + email.
 - Mercado Pago: turno `PENDING_PAYMENT` retenido 10 min, preferencia con vencimiento, redirección al
   checkout. Si MP falla al crear la preferencia, se borran turno y pago.
-- En el paso 4 "Pagar en el local" aparece primero y ambos botones tienen el mismo peso; falta el
-  texto de los 10 minutos (T009).
+- Paso 4 (D028): "Pagar ahora con Mercado Pago" primero como opción principal (tarjeta eucalipto),
+  aviso de la retención de 10 minutos debajo y "Pagar en el local" segundo (tarjeta blanca).
+- Pantalla final (pago en el local): "Te enviamos los detalles a {email}" siempre; sin sesión,
+  además, cómo iniciar sesión con ese email.
 
 ### Pagos y retorno de Mercado Pago
 - Webhook `POST /api/webhooks/mercadopago`: firma, idempotencia con `WebhookEvent`, consulta a la API,
@@ -63,6 +66,9 @@ ajustes de UI (ver `TAREAS.md`).
 - Motivo opcional al reprogramar (D027): si se cargó, sale como nota "Motivo: …" en el email al
   cliente y, si reprogramó el cliente, en el de los admins. Validado en el servidor (máx. 300
   caracteres, espacios colapsados). No se guarda en la base ni se ve en el panel (T017).
+- Se envían en todos los entornos: las pruebas en desarrollo mandan emails reales. En desarrollo el
+  admin es `prueba+clerk_test@example.com` y Resend rechaza ese destinatario, así que el aviso a
+  admins falla (el del cliente sale). Modo por entorno en T018.
 
 ### Administración (`/admin`)
 - Turnos: filtros por estado y rango de fechas en la URL, tabla/tarjetas, reprogramar (modal con
@@ -92,7 +98,10 @@ ajustes de UI (ver `TAREAS.md`).
   en `/admin`/`/dashboard` (sí probado con el cron y `/reservar/pago`), el pago aprobado tardío sobre
   un turno ya barrido (verificado por código), y en el webhook de Clerk la falta de secreto → 500 y
   el error de procesamiento → `FAILED` + 500. El email con motivo (T004) se probó renderizando el
-  HTML con la base y el envío simulados, sin envío real por Resend.
+  HTML con la base y el envío simulados, sin envío real por Resend. La pantalla final de T009 con
+  sesión iniciada se verificó solo por código.
+- `npm run dev` muestra un error "blocking-prerender-crypto" (`crypto.getRandomValues()`) al
+  prerenderizar `/`; sin investigar (T019).
 
 ## Deuda técnica
 - Libs de Supabase (`src/lib/supabase/*`) y dependencia sin uso; `formatEmailDateTime` sin uso; SVGs

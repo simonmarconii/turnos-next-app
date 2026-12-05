@@ -61,15 +61,15 @@ Formato:
 - **Sesiones:** —
 
 ## T009 — Ajustes del paso 4 del wizard y pantalla final
-- **Estado:** pendiente
+- **Estado:** hecha
 - **Depende de:** —
 - **Descripción:** "Pagar con Mercado Pago" como botón principal y "Pagar en el local" como
   secundario; texto "Te reservamos el horario por 10 minutos mientras completás el pago. Si no se
   completa, el horario se libera."; en la pantalla final, "Te enviamos los detalles a {email}".
 - **Criterios de aceptación:**
-  - [ ] Jerarquía de botones y texto de los 10 minutos visibles en mobile y desktop.
-  - [ ] La pantalla final muestra el email al que se mandaron los detalles.
-- **Sesiones:** —
+  - [x] Jerarquía de botones y texto de los 10 minutos visibles en mobile y desktop.
+  - [x] La pantalla final muestra el email al que se mandaron los detalles.
+- **Sesiones:** 2026-12-05
 
 ## T010 — Limpieza de código y repo
 - **Estado:** pendiente
@@ -167,4 +167,36 @@ Formato:
 - **Criterios de aceptación:**
   - [ ] Decisión nueva que reemplace a D027.
   - [ ] El motivo de la última reprogramación se guarda (migración) y se muestra en el panel admin.
+- **Sesiones:** —
+
+## T018 — Modo de envío de emails por entorno
+- **Estado:** pendiente
+- **Depende de:** —
+- **Descripción:** hoy `sendEmail` (`src/lib/email.ts`) manda por Resend en cualquier entorno: las
+  pruebas en desarrollo envían emails reales a clientes y admins, y las direcciones ficticias rebotan
+  (afecta la reputación del dominio y gasta cupo). Agregar `EMAIL_MODE` evaluado solo en `sendEmail`:
+  `send` (envía normal), `log` (no envía; loguea destinatario y asunto y guarda el HTML renderizado en
+  un archivo para abrirlo en el navegador) y `redirect` (envía todo a `EMAIL_REDIRECT_TO` con el
+  destinatario original en el asunto). Sin la variable: `send` en producción y `log` en el resto.
+  Ejemplo del problema: en desarrollo el admin es `prueba+clerk_test@example.com` y Resend rechaza
+  ese destinatario ("Invalid `to` field… example.com"), así que el aviso a admins falla en cada reserva.
+- **Criterios de aceptación:**
+  - [ ] La resolución del modo y del destinatario es una función pura con tests de Vitest (incluye el
+    valor por defecto según el entorno y `redirect` sin `EMAIL_REDIRECT_TO` → error claro o `log`).
+  - [ ] En desarrollo sin `EMAIL_MODE` una reserva no envía nada por Resend y deja el HTML del email.
+  - [ ] Con `EMAIL_MODE=redirect` los emails llegan solo a `EMAIL_REDIRECT_TO`.
+  - [ ] Variables documentadas en MAPA.md y decisión nueva registrada.
+- **Sesiones:** —
+
+## T019 — Error de prerender con `crypto.getRandomValues()` en `/`
+- **Estado:** pendiente
+- **Depende de:** —
+- **Descripción:** al arrancar `npm run dev` el log muestra un error "blocking-prerender-crypto"
+  (`crypto.getRandomValues()` durante el prerender de `/`). Lo vio el `tester` en la sesión de T009,
+  antes de sus pruebas; no se reprodujo ni se investigó. Encontrar qué lo usa en el render de la home
+  (componente propio, Clerk u otra dependencia) y resolverlo según la guía de Cache Components de
+  Next 16 (`connection()`, Suspense o moverlo al cliente).
+- **Criterios de aceptación:**
+  - [ ] Causa identificada y anotada en la sesión.
+  - [ ] `npm run dev` y `npm run build` sin ese error al cargar `/`.
 - **Sesiones:** —
