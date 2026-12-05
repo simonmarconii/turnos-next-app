@@ -47,3 +47,6 @@ next-env.d.ts
 /src/generated/
 
 .vercel
+
+# emails del modo log (EMAIL_MODE=log, D029)
+/.emails/

@@ -19,6 +19,7 @@ mapa en `/cierre`).
 | `eslint.config.mjs` | Flat config de `eslint-config-next`; ignora `src/generated/**` |
 | `tsconfig.json` | Estricto, alias `@/*` → `./src/*` |
 | `supabase/` | Config local de la CLI de Supabase (`config.toml`) |
+| `.emails/` | HTML de los emails del modo `log` (D029). Gitignoreado; se puede borrar |
 | `.env.local` | Única fuente de variables (no se commitea). No hay `.env.example` todavía (T010) |
 | `docs/` | Documentación viva (ver `CLAUDE.md`) |
 | `.claude/skills/` | `inicio`, `cierre`, `confirmar` (flujo de trabajo) y skills de apoyo (`emil-design-eng`, `vercel-react-best-practices`) |
@@ -93,7 +94,8 @@ Después de mutar llaman a `revalidatePath` y mandan emails en `after()`.
 | `mercadopago.ts` | Cliente del SDK de MP |
 | `mercadopago-payments.ts` | `syncMercadoPagoPayment(mpPaymentId)` (consulta la API, actualiza `Payment` y turno con lock) y `notifySyncOutcome` |
 | `notifications.ts` | `notifyBooked`, `notifyRescheduled` (con `reason` opcional, D027), `notifyCancelled`, `notifyPaidWithoutSlot`. Nunca tiran error; usar en `after()` |
-| `email.ts`, `resend.ts` | `sendEmail` sobre Resend (`EMAIL_FROM`) |
+| `email.ts`, `resend.ts` | `sendEmail` sobre Resend (`EMAIL_FROM`): aplica `EMAIL_MODE` (D029). En `log` renderiza con `@react-email/render` y guarda el HTML en `.emails/`; en `redirect` manda a `EMAIL_REDIRECT_TO`. `email.ts` importa `server-only` |
+| `email-mode.ts` | Lógica pura de D029: `resolveEmailMode(env)` (default por `NODE_ENV`, error si la config es inválida), `applyEmailMode(config, {to, subject})`, `emailLogFileName(date, subject, recipient?)` |
 | `supabase/*` | Clientes de Supabase **sin uso** (T010) |
 
 ## Componentes (`src/components`)
@@ -178,7 +180,9 @@ Pagos `IN_STORE`: solo `PENDING` y `PAID`.
   (`prisma.$transaction(async tx => …)`) usa `crypto.randomUUID()`; si corre en el render de una
   página tiene que ir después de `await connection()` (de `next/server`) o Next la marca como error
   de prerender.
-- **Emails:** siempre `after(() => notifyX(...))`; la acción no espera ni falla por el email.
+- **Emails:** siempre `after(() => notifyX(...))`; la acción no espera ni falla por el email. El
+  modo de envío (`EMAIL_MODE`) se decide solo en `sendEmail` (D029): en desarrollo, por defecto, no
+  se envía nada y el HTML queda en `.emails/`.
 - **Webhooks:** verificar la firma (401 si es inválida), registrar en `WebhookEvent` para
   idempotencia (si ya está `PROCESSED`/`IGNORED` → 200 sin reprocesar), responder 500 si falla el
   procesamiento para que el proveedor reintente. Mercado Pago: consultar la API en vez de confiar en
@@ -191,7 +195,8 @@ Pagos `IN_STORE`: solo `PENDING` y `PAID`.
 
 `DATABASE_URL` (pooler de transacciones, app) · `DIRECT_URL` (pooler de sesión, CLI y seed) ·
 `ADMIN_EMAIL` (seed) · `APP_URL` (back_urls, notification_url y links de emails; https para que MP
-mande webhooks) · `EMAIL_FROM` · `RESEND_API_KEY` · `MERCADO_PAGO_ACCESS_TOKEN` ·
+mande webhooks) · `EMAIL_FROM` · `EMAIL_MODE` (`send` / `log` / `redirect`; sin valor: `send` en
+producción y `log` en el resto, D029) · `EMAIL_REDIRECT_TO` (destino único con `EMAIL_MODE=redirect`) · `RESEND_API_KEY` · `MERCADO_PAGO_ACCESS_TOKEN` ·
 `MERCADO_PAGO_WEBHOOK_SECRET` · `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` · `CLERK_SECRET_KEY` ·
 `CLERK_WEBHOOK_SIGNING_SECRET` (signing secret `whsec_…` del endpoint del webhook en el Dashboard de
 Clerk; uno distinto por instancia Development/Production) · `CRON_SECRET` (string aleatorio propio;
@@ -202,7 +207,7 @@ Vercel lo manda como `Authorization: Bearer` al cron de `vercel.json`) ·
 ## Tests
 
 - Vitest: archivos `*.test.ts` al lado del módulo (`src/lib/dates.test.ts`,
-  `src/lib/appointments.test.ts`, `src/lib/clerk-webhook.test.ts`). Solo lógica pura: sin base de datos ni red. Importar
+  `src/lib/appointments.test.ts`, `src/lib/clerk-webhook.test.ts`, `src/lib/email-mode.test.ts`). Solo lógica pura: sin base de datos ni red. Importar
   `describe/it/expect` de `vitest` explícitamente.
 - Lo que depende de la base o de la UI se verifica con `npm run dev` en el navegador (agente
   `tester`). E2E con Playwright: T012.

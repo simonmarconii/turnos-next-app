@@ -219,6 +219,24 @@ Reglas:
   como T017); motivo obligatorio.
 - **Fecha:** 2026-12-05
 
+### D029 — Modo de envío de emails por entorno
+- **Decisión:** `EMAIL_MODE` se evalúa solo en `sendEmail` (`src/lib/email.ts`), con la lógica pura
+  en `src/lib/email-mode.ts`: `send` envía por Resend; `log` no envía, loguea destinatario y asunto
+  (`[email:log]`) y guarda el HTML renderizado en `.emails/` (gitignoreado; un archivo por
+  destinatario, `AAAAMMDD-HHmmss-mmm-asunto--destinatario.html`); `redirect` envía todo a
+  `EMAIL_REDIRECT_TO` con `[para: original] ` delante del asunto (`[email:redirect]` en el log). Sin
+  la variable: `send` si `NODE_ENV === "production"`, `log` en el resto. Un valor desconocido o
+  `redirect` sin un `EMAIL_REDIRECT_TO` válido tiran un error claro (que `notifications.ts` atrapa y
+  loguea): no se envía nada.
+- **Motivo:** las pruebas en desarrollo mandaban emails reales y las direcciones ficticias rebotaban
+  (reputación del dominio, cupo de Resend); el aviso a admins fallaba en cada reserva por el admin de
+  prueba en `example.com`.
+- **Alternativas descartadas:** caer en `log` en silencio ante una config inválida (oculta el
+  error); decidir el default con `VERCEL_ENV` (los deploys Preview corren con `NODE_ENV=production`
+  y envían por defecto: si se usan, cargar `EMAIL_MODE` en ese entorno); evaluar el modo en
+  `notifications.ts`.
+- **Fecha:** 2026-12-05
+
 ## Identidad visual y UI
 
 ### D018 — Identidad visual: higiene, calidez y elegancia

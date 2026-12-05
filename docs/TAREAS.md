@@ -159,7 +159,7 @@ Formato:
 - **Sesiones:** —
 
 ## T018 — Modo de envío de emails por entorno
-- **Estado:** pendiente
+- **Estado:** hecha
 - **Depende de:** —
 - **Descripción:** hoy `sendEmail` (`src/lib/email.ts`) manda por Resend en cualquier entorno: las
   pruebas en desarrollo envían emails reales a clientes y admins, y las direcciones ficticias rebotan
@@ -170,12 +170,12 @@ Formato:
   Ejemplo del problema: en desarrollo el admin es `prueba+clerk_test@example.com` y Resend rechaza
   ese destinatario ("Invalid `to` field… example.com"), así que el aviso a admins falla en cada reserva.
 - **Criterios de aceptación:**
-  - [ ] La resolución del modo y del destinatario es una función pura con tests de Vitest (incluye el
+  - [x] La resolución del modo y del destinatario es una función pura con tests de Vitest (incluye el
     valor por defecto según el entorno y `redirect` sin `EMAIL_REDIRECT_TO` → error claro o `log`).
-  - [ ] En desarrollo sin `EMAIL_MODE` una reserva no envía nada por Resend y deja el HTML del email.
-  - [ ] Con `EMAIL_MODE=redirect` los emails llegan solo a `EMAIL_REDIRECT_TO`.
-  - [ ] Variables documentadas en MAPA.md y decisión nueva registrada.
-- **Sesiones:** —
+  - [x] En desarrollo sin `EMAIL_MODE` una reserva no envía nada por Resend y deja el HTML del email.
+  - [x] Con `EMAIL_MODE=redirect` los emails llegan solo a `EMAIL_REDIRECT_TO`.
+  - [x] Variables documentadas en MAPA.md y decisión nueva registrada.
+- **Sesiones:** 2026-12-05
 
 ## T019 — Error de prerender con `crypto.getRandomValues()` en `/`
 - **Estado:** pendiente
@@ -188,4 +188,18 @@ Formato:
 - **Criterios de aceptación:**
   - [ ] Causa identificada y anotada en la sesión.
   - [ ] `npm run dev` y `npm run build` sin ese error al cargar `/`.
+- **Sesiones:** —
+
+## T020 — Cliente de Resend creado recién al enviar
+- **Estado:** pendiente
+- **Depende de:** T018
+- **Descripción:** `src/lib/resend.ts` tira error al importarse si falta `RESEND_API_KEY`, aunque
+  `EMAIL_MODE` sea `log` (D029) y no se vaya a enviar nada. Crear el cliente de forma diferida (al
+  primer envío en `send`/`redirect`) para que desarrollo y tests funcionen sin la clave, y de paso
+  agregar `import "server-only"` a `resend.ts`.
+- **Criterios de aceptación:**
+  - [ ] Sin `RESEND_API_KEY` y con `EMAIL_MODE=log`, una reserva en desarrollo guarda el HTML sin
+    errores.
+  - [ ] Con `send`/`redirect` y sin la clave, el envío falla con un error claro (que atrapa
+    `notifications.ts`).
 - **Sesiones:** —
