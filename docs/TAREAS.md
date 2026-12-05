@@ -60,17 +60,6 @@ Formato:
   - [ ] Botones deshabilitados + texto "escribinos" + link a WhatsApp.
 - **Sesiones:** —
 
-## T009 — Ajustes del paso 4 del wizard y pantalla final
-- **Estado:** hecha
-- **Depende de:** —
-- **Descripción:** "Pagar con Mercado Pago" como botón principal y "Pagar en el local" como
-  secundario; texto "Te reservamos el horario por 10 minutos mientras completás el pago. Si no se
-  completa, el horario se libera."; en la pantalla final, "Te enviamos los detalles a {email}".
-- **Criterios de aceptación:**
-  - [x] Jerarquía de botones y texto de los 10 minutos visibles en mobile y desktop.
-  - [x] La pantalla final muestra el email al que se mandaron los detalles.
-- **Sesiones:** 2026-12-05
-
 ## T010 — Limpieza de código y repo
 - **Estado:** pendiente
 - **Depende de:** —
