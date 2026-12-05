@@ -24,17 +24,6 @@ Formato:
 
 ---
 
-## T004 — Motivo opcional al reprogramar
-- **Estado:** hecha
-- **Depende de:** —
-- **Descripción:** campo opcional "Motivo" en el modal de reprogramar (admin y cliente) que se
-  incluya en el email de turno reprogramado.
-- **Criterios de aceptación:**
-  - [x] El modal muestra el campo opcional en admin y en Mis turnos.
-  - [x] El email de reprogramación muestra el motivo si se cargó y no muestra nada si no.
-  - [x] El motivo se valida en el servidor (largo máximo).
-- **Sesiones:** 2026-12-05
-
 ## T006 — Pago aprobado fuera de término: avisar al cliente y definir reembolso
 - **Estado:** pendiente
 - **Depende de:** —
