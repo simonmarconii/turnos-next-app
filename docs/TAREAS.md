@@ -25,15 +25,15 @@ Formato:
 ---
 
 ## T004 — Motivo opcional al reprogramar
-- **Estado:** pendiente
+- **Estado:** hecha
 - **Depende de:** —
 - **Descripción:** campo opcional "Motivo" en el modal de reprogramar (admin y cliente) que se
   incluya en el email de turno reprogramado.
 - **Criterios de aceptación:**
-  - [ ] El modal muestra el campo opcional en admin y en Mis turnos.
-  - [ ] El email de reprogramación muestra el motivo si se cargó y no muestra nada si no.
-  - [ ] El motivo se valida en el servidor (largo máximo).
-- **Sesiones:** —
+  - [x] El modal muestra el campo opcional en admin y en Mis turnos.
+  - [x] El email de reprogramación muestra el motivo si se cargó y no muestra nada si no.
+  - [x] El motivo se valida en el servidor (largo máximo).
+- **Sesiones:** 2026-12-05
 
 ## T006 — Pago aprobado fuera de término: avisar al cliente y definir reembolso
 - **Estado:** pendiente
@@ -166,4 +166,16 @@ Formato:
   - [ ] Decisión registrada sobre los pagos diferidos de MP frente al vencimiento.
   - [ ] `/reservar/pago` muestra un mensaje coherente para un pago `pending` con la reserva vencida.
   - [ ] Un `Payment` no queda `PENDING` sobre un turno `EXPIRED` sin que el barrido o la sincronización lo resuelvan.
+- **Sesiones:** —
+
+## T017 — Guardar y mostrar el motivo de reprogramación
+- **Estado:** pendiente
+- **Depende de:** T004
+- **Descripción:** hoy el motivo de reprogramación solo viaja en el email (D027) y no queda en la
+  base, así que el admin no lo ve en el panel. Opcional: guardarlo (p. ej. último motivo en
+  `Appointment`) y mostrarlo en `/admin` (y quizás en Mis turnos). Requiere una decisión que
+  reemplace a D027.
+- **Criterios de aceptación:**
+  - [ ] Decisión nueva que reemplace a D027.
+  - [ ] El motivo de la última reprogramación se guarda (migración) y se muestra en el panel admin.
 - **Sesiones:** —

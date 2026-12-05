@@ -13,6 +13,7 @@ import {
   canReschedule,
   effectiveStatus,
   isActiveStatus,
+  parseRescheduleReason,
 } from "@/lib/appointments";
 import {
   bookedDurationMinutes,
@@ -77,6 +78,7 @@ export async function adminGetRescheduleAvailabilityAction(
 export async function adminRescheduleAppointmentAction(
   appointmentId: string,
   start: string,
+  reason?: string,
 ): Promise<ActionResult> {
   if (!(await getAdminUser())) return FORBIDDEN;
   const appointment = await findAppointment(appointmentId);
@@ -88,10 +90,13 @@ export async function adminRescheduleAppointmentAction(
   const newStart = parseStart(start);
   if (!newStart) return { ok: false, message: "El horario elegido no es válido." };
 
+  const parsedReason = parseRescheduleReason(reason);
+  if (!parsedReason.ok) return parsedReason;
+
   if (!(await rescheduleAppointment(appointment, newStart))) {
     return { ok: false, message: "Ese horario se acaba de ocupar. Elegí otro." };
   }
-  after(() => notifyRescheduled(appointment.id, appointment.date, "admin"));
+  after(() => notifyRescheduled(appointment.id, appointment.date, "admin", parsedReason.reason));
   return done();
 }
 

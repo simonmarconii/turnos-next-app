@@ -157,10 +157,17 @@ export async function notifyBooked(appointmentId: string) {
   ]);
 }
 
-export async function notifyRescheduled(appointmentId: string, previousDate: Date, actor: Actor) {
+// `reason`: motivo opcional que escribió quien reprogramó (D027); no se guarda en la base
+export async function notifyRescheduled(
+  appointmentId: string,
+  previousDate: Date,
+  actor: Actor,
+  reason?: string | null,
+) {
   const appointment = await loadAppointment(appointmentId).catch(() => null);
   if (!appointment) return;
 
+  const reasonNotes = reason ? [`Motivo: ${reason}`] : [];
   const changeRows: [string, string][] = [
     ["Servicio", appointment.service.name],
     ["Antes", when(previousDate)],
@@ -181,10 +188,12 @@ export async function notifyRescheduled(appointmentId: string, previousDate: Dat
           : `Este es el comprobante del cambio. Te esperamos el ${when(appointment.date).toLowerCase()}.`,
       ],
       rows: changeRows,
-      notes:
-        actor === "admin"
+      notes: [
+        ...reasonNotes,
+        ...(actor === "admin"
           ? ["Si el nuevo horario no te queda cómodo, escribinos por WhatsApp y lo coordinamos."]
-          : [],
+          : []),
+      ],
       cta: link("/dashboard", "Ver mis turnos"),
     }),
     actor === "client" &&
@@ -193,6 +202,7 @@ export async function notifyRescheduled(appointmentId: string, previousDate: Dat
         title: "Reprogramaron un turno",
         intro: [`${clientName(appointment)} reprogramó su turno desde “Mis turnos”.`],
         rows: [...clientRows(appointment), ...changeRows],
+        notes: reasonNotes,
         cta: link("/admin", "Ver en el panel"),
       }),
   ]);

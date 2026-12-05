@@ -9,6 +9,8 @@ import {
   isHoldExpired,
   isWithinChangeLimit,
   paymentLabel,
+  parseRescheduleReason,
+  RESCHEDULE_REASON_MAX_LENGTH,
 } from "@/lib/appointments";
 
 const now = new Date("2026-12-04T12:00:00Z");
@@ -105,5 +107,47 @@ describe("paymentLabel", () => {
     expect(paymentLabel([{ method: "IN_STORE", status: "PENDING" }])).toBe("Pago en el local");
     expect(paymentLabel([{ method: "IN_STORE", status: "PAID" }])).toBe("Pagado en el local");
     expect(paymentLabel([])).toBe("Sin pago registrado");
+  });
+});
+
+describe("parseRescheduleReason (motivo opcional, D027)", () => {
+  it("el límite es de 300 caracteres", () => {
+    expect(RESCHEDULE_REASON_MAX_LENGTH).toBe(300);
+  });
+
+  it("lo que no es texto se toma como sin motivo", () => {
+    expect(parseRescheduleReason(undefined)).toEqual({ ok: true, reason: null });
+    expect(parseRescheduleReason(null)).toEqual({ ok: true, reason: null });
+    expect(parseRescheduleReason(42)).toEqual({ ok: true, reason: null });
+  });
+
+  it("vacío o solo espacios y saltos de línea → sin motivo", () => {
+    expect(parseRescheduleReason("")).toEqual({ ok: true, reason: null });
+    expect(parseRescheduleReason("   \n ")).toEqual({ ok: true, reason: null });
+  });
+
+  it("recorta y colapsa espacios y saltos de línea", () => {
+    expect(parseRescheduleReason("  hola \n\n mundo  ")).toEqual({ ok: true, reason: "hola mundo" });
+  });
+
+  it("acepta exactamente 300 caracteres", () => {
+    const text = "a".repeat(300);
+    expect(parseRescheduleReason(text)).toEqual({ ok: true, reason: text });
+  });
+
+  it("rechaza 301 caracteres con el mensaje", () => {
+    expect(parseRescheduleReason("a".repeat(301))).toEqual({
+      ok: false,
+      message: "El motivo puede tener hasta 300 caracteres.",
+    });
+  });
+
+  it("cuenta el largo después de normalizar", () => {
+    // 150 letras separadas por 3 espacios: 598 caracteres crudos, 299 normalizados
+    const words = Array<string>(150).fill("x");
+    const raw = `  ${words.join("   ")}  \n`;
+    expect(raw.length).toBeGreaterThan(300);
+    expect(parseRescheduleReason(raw)).toEqual({ ok: true, reason: words.join(" ") });
+    expect(words.join(" ")).toHaveLength(299);
   });
 });

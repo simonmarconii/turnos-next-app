@@ -1,14 +1,14 @@
 # Estado del proyecto
 
 > Foto del presente, sin historial. Se reescribe entera en cada `/cierre`.
-> Última actualización: 2026-12-04 (T005).
+> Última actualización: 2026-12-05 (T004).
 
 ## Resumen
 La web de reservas de **Pedicuría Virginia** está funcional de punta a punta: reserva con o sin
 cuenta, pago en el local o con Mercado Pago Checkout Pro, webhooks de pagos y de Clerk, vencimiento
-persistido de las reservas de MP, emails, panel de administración y "Mis turnos". Lo pendiente son
-flecos de pagos (pago fuera de término, reembolsos/contracargos, pagos diferidos de MP), el motivo al
-reprogramar, el destino después de iniciar sesión, los otros eventos de Clerk y algunos bugs y
+persistido de las reservas de MP, emails (con motivo opcional al reprogramar), panel de administración
+y "Mis turnos". Lo pendiente son flecos de pagos (pago fuera de término, reembolsos/contracargos, pagos
+diferidos de MP), el destino después de iniciar sesión, los otros eventos de Clerk y algunos bugs y
 ajustes de UI (ver `TAREAS.md`).
 
 ## Qué funciona hoy
@@ -59,16 +59,19 @@ ajustes de UI (ver `TAREAS.md`).
 ### Emails (Resend)
 - Turno reservado/confirmado (cliente + admins, con indicación de cómo iniciar sesión), reprogramado
   (fecha anterior y nueva), cancelado (aclara que no hay reembolso automático), pago sin horario
-  (solo admins). **Sin motivo al reprogramar** (T004).
+  (solo admins).
+- Motivo opcional al reprogramar (D027): si se cargó, sale como nota "Motivo: …" en el email al
+  cliente y, si reprogramó el cliente, en el de los admins. Validado en el servidor (máx. 300
+  caracteres, espacios colapsados). No se guarda en la base ni se ve en el panel (T017).
 
 ### Administración (`/admin`)
 - Turnos: filtros por estado y rango de fechas en la URL, tabla/tarjetas, reprogramar (modal con
-  horarios libres), cancelar, marcar realizado, registrar cobro en el local. Tope de 200 filas.
+  horarios libres y "Motivo (opcional)"), cancelar, marcar realizado, registrar cobro en el local. Tope de 200 filas.
 - Servicios: alta, edición, baja/alta lógica.
 - Bloqueos: por días u horas, con motivo, advertencia de turnos en conflicto y eliminación.
 
 ### Mis turnos (`/dashboard`)
-- Próximos turnos con reprogramar/cancelar (regla de 24 hs en UI y servidor), aviso de no reembolso,
+- Próximos turnos con reprogramar (con "Motivo (opcional)") y cancelar (regla de 24 hs en UI y servidor), aviso de no reembolso,
   "Completar pago" e historial.
 - Bugs conocidos (T008): "Completar pago" se oculta dentro de las 24 hs y después de un intento
   rechazado; el saludo queda vacío si no hay nombre; pasadas las 24 hs los botones se reemplazan por
@@ -81,14 +84,15 @@ ajustes de UI (ver `TAREAS.md`).
 - Identidad visual según D018–D021; solo modo claro.
 
 ## Tests y calidad
-- Vitest: 31 tests de lógica pura (`dates`, `appointments`, `clerk-webhook`) pasando.
+- Vitest: 38 tests de lógica pura (`dates`, `appointments`, `clerk-webhook`) pasando.
 - `npm run lint`: 0 errores, 1 warning existente (`highlights` sin usar en `src/app/page.tsx`).
 - `npm run build`: compila y pasa el type-check, pero la CLI de Next 16.4.2 a veces corta con
   `SecurityFatalError` (aviso de vulnerabilidad); reintentar termina con código 0 (T013).
 - No hay tests de integración/E2E (T012). Sin probar en ejecución: el barrido de D026 al reservar y
   en `/admin`/`/dashboard` (sí probado con el cron y `/reservar/pago`), el pago aprobado tardío sobre
   un turno ya barrido (verificado por código), y en el webhook de Clerk la falta de secreto → 500 y
-  el error de procesamiento → `FAILED` + 500.
+  el error de procesamiento → `FAILED` + 500. El email con motivo (T004) se probó renderizando el
+  HTML con la base y el envío simulados, sin envío real por Resend.
 
 ## Deuda técnica
 - Libs de Supabase (`src/lib/supabase/*`) y dependencia sin uso; `formatEmailDateTime` sin uso; SVGs

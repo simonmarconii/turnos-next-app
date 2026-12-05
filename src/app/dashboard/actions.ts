@@ -10,6 +10,7 @@ import {
   canReschedule,
   effectiveStatus,
   isWithinChangeLimit,
+  parseRescheduleReason,
 } from "@/lib/appointments";
 import {
   bookedDurationMinutes,
@@ -71,6 +72,7 @@ export async function getRescheduleAvailabilityAction(
 export async function rescheduleAppointmentAction(
   appointmentId: string,
   start: string,
+  reason?: string,
 ): Promise<ActionResult> {
   const appointment = await findOwnAppointment(appointmentId);
   if (!appointment) return { ok: false, message: "No encontramos ese turno." };
@@ -83,11 +85,16 @@ export async function rescheduleAppointmentAction(
   const newStart = parseStart(start);
   if (!newStart) return { ok: false, message: "El horario elegido no es válido." };
 
+  const parsedReason = parseRescheduleReason(reason);
+  if (!parsedReason.ok) return parsedReason;
+
   if (!(await rescheduleAppointment(appointment, newStart))) {
     return { ok: false, message: "Ese horario se acaba de ocupar. Elegí otro, por favor." };
   }
 
-  after(() => notifyRescheduled(appointment.id, appointment.date, "client"));
+  after(() =>
+    notifyRescheduled(appointment.id, appointment.date, "client", parsedReason.reason),
+  );
   revalidatePath("/dashboard");
   return { ok: true };
 }

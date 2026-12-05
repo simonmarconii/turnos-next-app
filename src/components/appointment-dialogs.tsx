@@ -1,11 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useState, useTransition } from "react";
-import type { ActionResult } from "@/lib/appointments";
+import { useCallback, useEffect, useId, useState, useTransition } from "react";
+import { RESCHEDULE_REASON_MAX_LENGTH, type ActionResult } from "@/lib/appointments";
 import type { Availability } from "@/lib/availability";
 import { formatLongDate, formatTime } from "@/lib/dates";
 import { SlotPicker } from "@/components/slot-picker";
-import { buttonDanger, buttonPrimary, buttonSecondary } from "@/components/ui";
+import { buttonDanger, buttonPrimary, buttonSecondary, input } from "@/components/ui";
 
 // Contenido de los modales de turnos. Los usan "Mis turnos" y el panel admin, cada uno con sus
 // propias Server Actions (las del cliente validan dueño y límite de 24 hs; las del admin, el rol).
@@ -83,14 +83,18 @@ export function RescheduleDialog({
   appointmentId: string;
   description: React.ReactNode;
   loadAvailability: (appointmentId: string) => Promise<Availability | null>;
-  reschedule: (appointmentId: string, start: string) => Promise<ActionResult>;
+  reschedule: (appointmentId: string, start: string, reason?: string) => Promise<ActionResult>;
   onDone: () => void;
 }) {
   const [availability, setAvailability] = useState<Availability | null | undefined>(undefined);
   const [slot, setSlot] = useState<string | null>(null);
+  // El motivo vive acá arriba: si la action falla y se recargan los horarios, no se pierde
+  const [reason, setReason] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [isLoading, startLoading] = useTransition();
   const [isSaving, startSaving] = useTransition();
+  const reasonId = useId();
+  const reasonHintId = `${reasonId}-ayuda`;
 
   const fetchAvailability = useCallback(() => {
     startLoading(async () => {
@@ -110,7 +114,7 @@ export function RescheduleDialog({
     setError(null);
     startSaving(async () => {
       try {
-        const result = await reschedule(appointmentId, slot);
+        const result = await reschedule(appointmentId, slot, reason);
         if (result.ok) {
           onDone();
         } else {
@@ -146,6 +150,31 @@ export function RescheduleDialog({
             {formatLongDate(slot)} a las {formatTime(slot)} hs
           </strong>
         </p>
+      )}
+
+      {/* Se muestra apenas hay horarios, así se puede escribir antes o después de elegir uno */}
+      {availability && (
+        <div className="flex flex-col gap-1.5">
+          <label htmlFor={reasonId} className="font-bold">
+            Motivo <span className="font-normal text-muted">(opcional)</span>
+          </label>
+          <textarea
+            id={reasonId}
+            value={reason}
+            onChange={(event) => setReason(event.target.value)}
+            maxLength={RESCHEDULE_REASON_MAX_LENGTH}
+            rows={3}
+            disabled={isSaving}
+            aria-describedby={reasonHintId}
+            className={`${input} h-auto! resize-y py-3 disabled:cursor-not-allowed disabled:opacity-60`}
+          />
+          <div className="flex items-start justify-between gap-3 text-sm text-muted">
+            <span id={reasonHintId}>Si escribís algo, lo sumamos al email que avisa del cambio.</span>
+            <span className="shrink-0 tabular-nums">
+              {reason.length}/{RESCHEDULE_REASON_MAX_LENGTH}
+            </span>
+          </div>
+        </div>
       )}
 
       <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">

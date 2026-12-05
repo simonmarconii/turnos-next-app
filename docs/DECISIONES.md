@@ -206,6 +206,19 @@ Reglas:
 - **Alternativas descartadas:** una plantilla por tipo de email; enviar dentro de la acción.
 - **Fecha:** 2026-12-04
 
+### D027 — Motivo opcional al reprogramar, solo en el email
+- **Decisión:** el modal de reprogramar (admin y cliente) tiene un campo opcional "Motivo". Se
+  valida en el servidor con `parseRescheduleReason` (`src/lib/appointments.ts`): se recorta y se
+  colapsan espacios y saltos de línea, vacío = sin motivo, máximo 300 caracteres
+  (`RESCHEDULE_REASON_MAX_LENGTH`). Viaja a `notifyRescheduled` y aparece como nota "Motivo: …" en el
+  email al cliente y, si reprograma el cliente, en el de los admins (plantilla única de D017). **No se
+  guarda en la base.**
+- **Motivo:** cubre la necesidad (explicar el cambio a la otra parte) sin migración ni cambios en el
+  panel.
+- **Alternativas descartadas:** guardar el motivo en `Appointment` y mostrarlo en el panel (queda
+  como T017); motivo obligatorio.
+- **Fecha:** 2026-12-05
+
 ## Identidad visual y UI
 
 ### D018 — Identidad visual: higiene, calidez y elegancia

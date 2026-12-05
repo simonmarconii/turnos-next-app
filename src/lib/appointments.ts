@@ -50,6 +50,25 @@ export function canReschedule(status: AppointmentStatus) {
   return RESCHEDULABLE.includes(status);
 }
 
+// Motivo opcional al reprogramar (D027): solo viaja en el email del cambio, no se guarda.
+export const RESCHEDULE_REASON_MAX_LENGTH = 300;
+
+// Normaliza el motivo (recorta y colapsa espacios y saltos de línea). Sin texto → null.
+export function parseRescheduleReason(
+  value: unknown,
+): { ok: true; reason: string | null } | { ok: false; message: string } {
+  if (typeof value !== "string") return { ok: true, reason: null };
+  const reason = value.replace(/\s+/g, " ").trim();
+  if (!reason) return { ok: true, reason: null };
+  if (reason.length > RESCHEDULE_REASON_MAX_LENGTH) {
+    return {
+      ok: false,
+      message: `El motivo puede tener hasta ${RESCHEDULE_REASON_MAX_LENGTH} caracteres.`,
+    };
+  }
+  return { ok: true, reason };
+}
+
 // El cliente puede reprogramar o cancelar hasta 24 hs antes del turno
 export function isWithinChangeLimit(date: Date, now = new Date()) {
   return date.getTime() - now.getTime() >= bookingConfig.clientChangeLimitHours * 3_600_000;

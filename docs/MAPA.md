@@ -70,9 +70,9 @@ Después de mutar llaman a `revalidatePath` y mandan emails en `after()`.
   `reserveAppointment` (transacción + `lockSchedule` + `expireStaleReservations` + `isSlotAvailable`).
 - `reservar/pago/actions.ts`: `releasePendingPaymentAction` ("Elegir otro medio de pago").
 - `dashboard/actions.ts`: `cancelAppointmentAction`, `getRescheduleAvailabilityAction`,
-  `rescheduleAppointmentAction` (dueño + regla de 24 hs).
+  `rescheduleAppointmentAction(id, start, reason?)` (dueño + regla de 24 hs).
 - `admin/actions.ts`: `adminCancelAppointmentAction`, `adminGetRescheduleAvailabilityAction`,
-  `adminRescheduleAppointmentAction`, `completeAppointmentAction`, `registerPaymentAction`,
+  `adminRescheduleAppointmentAction(id, start, reason?)`, `completeAppointmentAction`, `registerPaymentAction`,
   `saveServiceAction`, `setServiceActiveAction`, `createBlockAction` (devuelve `conflicts[]`),
   `deleteBlockAction`.
 
@@ -86,13 +86,13 @@ Después de mutar llaman a `revalidatePath` y mandan emails en `after()`.
 | `clerk-webhook.ts` | Lógica pura del webhook de Clerk: `verifiedPrimaryEmail(userJSON)` (email primario verificado en minúsculas, o null) |
 | `availability.ts` | `getAvailability(db, duración, {range?, excludeAppointmentId?})`, `isSlotAvailable`, `lockSchedule(tx)` (advisory lock), `bookingWindow`, `OCCUPYING_STATUSES` |
 | `appointment-mutations.ts` | `cancelAppointment`, `rescheduleAppointment` (mantiene la duración reservada), `bookedDurationMinutes`, `parseStart` |
-| `appointments.ts` | Reglas puras compartidas cliente/servidor: `canCancel`, `canReschedule`, `canComplete`, `canRegisterPayment`, `isActiveStatus`, `isWithinChangeLimit`, `paymentLabel`, `isHoldExpired`, `effectiveStatus` |
+| `appointments.ts` | Reglas puras compartidas cliente/servidor: `canCancel`, `canReschedule`, `canComplete`, `canRegisterPayment`, `isActiveStatus`, `isWithinChangeLimit`, `paymentLabel`, `isHoldExpired`, `effectiveStatus`, `parseRescheduleReason` + `RESCHEDULE_REASON_MAX_LENGTH` (motivo opcional al reprogramar, D027) |
 | `reservation-expiry.ts` | Vencimiento persistido (D026): `expireStaleReservations(tx, now?)` (requiere `lockSchedule` ya tomado; `PENDING_PAYMENT` vencido → `EXPIRED`, `Payment` MP `PENDING` → `CANCELLED`) y `expireStaleReservationsNow()` (`connection()` + transacción con lock; loguea y devuelve null si falla). Lo usan `reserveAppointment`, `/admin`, `/dashboard`, `/reservar/pago` y el cron |
 | `dates.ts` | Fechas en la zona del local: `DateKey` ("YYYY-MM-DD"), `dateKeyInZone`, `zonedTime(key, minutos)` (hora local → UTC), `addDays`, `addMonths`, `formatTime`, `formatLongDate`, `formatDay`, `formatMonth`, `formatDateBadge` |
 | `format.ts` | `formatPrice` (ARS, es-AR) |
 | `mercadopago.ts` | Cliente del SDK de MP |
 | `mercadopago-payments.ts` | `syncMercadoPagoPayment(mpPaymentId)` (consulta la API, actualiza `Payment` y turno con lock) y `notifySyncOutcome` |
-| `notifications.ts` | `notifyBooked`, `notifyRescheduled`, `notifyCancelled`, `notifyPaidWithoutSlot`. Nunca tiran error; usar en `after()` |
+| `notifications.ts` | `notifyBooked`, `notifyRescheduled` (con `reason` opcional, D027), `notifyCancelled`, `notifyPaidWithoutSlot`. Nunca tiran error; usar en `after()` |
 | `email.ts`, `resend.ts` | `sendEmail` sobre Resend (`EMAIL_FROM`) |
 | `supabase/*` | Clientes de Supabase **sin uso** (T010) |
 
@@ -104,7 +104,7 @@ Después de mutar llaman a `revalidatePath` y mandan emails en `after()`.
 | Componente | Uso |
 |---|---|
 | `slot-picker.tsx` | Calendario mensual + horarios libres de una `Availability` (wizard y modales de reprogramar) |
-| `appointment-dialogs.tsx` | `ConfirmDialog`, `RescheduleDialog`, `ErrorMessage` (compartidos por admin y Mis turnos) |
+| `appointment-dialogs.tsx` | `ConfirmDialog`, `RescheduleDialog` (con campo "Motivo (opcional)", D027), `ErrorMessage` (compartidos por admin y Mis turnos) |
 | `modal.tsx`, `mobile-menu.tsx` | `<dialog>` nativo; bottom sheet en mobile / drawer |
 | `status-badge.tsx` | Etiqueta de estado del turno (D021) |
 | `booking-summary.tsx` | Tarjeta de resumen label/valor |
